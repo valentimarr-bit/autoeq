@@ -37,8 +37,10 @@ const Parede=(()=>{
     // Se fora está mais baixo do que a conta previa, a parede segura mais (a porta fechou).
     if(l>y+2)this.a[k]-=.4*(l-y);else if(l<y-5)this.amb[k]+=.12*(db(Math.max(pw(y)-pw(l),pw(y)*.1))-this.amb[k])}}
   /** Quantos dB a música passa do ruído de fora, nas três faixas que mais incomodam. */
-  now(){const f=this.last(20);if(f.length<10||!this.amb)return this.over=null;const e=[];for(let k=A;k<=Z;k++){if(this.a[k]===null)continue;let x=0,y=0;for(const v of f){x+=pw(v.x[k]);y+=pw(v.y[k])}const l=Math.min(db(x/f.length)+this.a[k],db(y/f.length)+1);e.push(l-this.amb[k])}e.sort((a,b)=>b-a);
+  now(){const f=this.last(25);if(f.length<10||!this.amb)return this.over=null;const e=[];for(let k=A;k<=Z;k++){if(this.a[k]===null)continue;let x=0,y=0;for(const v of f){x+=pw(v.x[k]);y+=pw(v.y[k])}const l=Math.min(db(x/f.length)+this.a[k],db(y/f.length)+1);e.push(l-this.amb[k])}e.sort((a,b)=>b-a);
    return this.over=!this.music()||e.length<3?-20:Math.max(-20,(e[0]+e[1]+e[2])/3)}
+  /** Quanto a parede segura, em dB, no som como o ouvido percebe (peso A). */
+  wall(){const f=this.last(75);let i=0,o=0,c=0;for(let k=A;k<=Z;k++){if(this.a[k]===null)continue;const h=HZ[k]*HZ[k],w=20*Math.log10(12194*12194*h*h/((h+424.36)*Math.sqrt((h+11599.29)*(h+544496.41))*(h+148693636)))+2;let x=0;for(const v of f)x+=pw(v.x[k]+w);i+=x;o+=x*pw(this.a[k]);c++}return c<3||!f.length?null:10*Math.log10(i/o)}
   /** limit em dB acima do ruído. Avisa depois de 1,5 s e solta depois de 4 s. */
   watch(limit,t){const o=this.now();if(o===null)return this.bad;if(o>limit){this.t2=0;if(!this.t1)this.t1=t;if(t-this.t1>=1500)this.bad=true}else{this.t1=0;if(o<limit-1.5){if(!this.t2)this.t2=t;if(t-this.t2>=4000)this.bad=false}else this.t2=0}return this.bad}
  }

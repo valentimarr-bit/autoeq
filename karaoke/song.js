@@ -11,7 +11,7 @@ const Song=(()=>{
  class Score{constructor(ref){this.ref=ref;this.p=0;this.n=0;this.tune=0;this.h=[]}
   add(t,f,c){const v=c>.55&&f>0,near=this.ref?[0,-.08,.08,-.16,.16].map(o=>this.ref(t+o)).filter(Boolean):[],r=this.ref?this.ref(t)||(v&&near[0])||0:0; // tolera o atraso natural de quem canta
    
-   if(this.ref){if(!r)return;this.n++;if(v){const e=Math.min(...near.map(x=>Math.abs(cents(f,x))));this.p+=e<60?1:e<120?.6:e<220?.2:0}}
+   if(this.ref){if(!r)return;this.n++;if(v){const e=Math.min(...near.map(x=>Math.abs(cents(f,x))));this.p+=e<55?1:e<90?.5:e<150?.2:0}}
    else{if(!v)return;const s=12*Math.log2(f/440);this.h.push(s);if(this.h.length>12)this.h.shift();const k=Math.round(s-this.tune),e=s-this.tune-k;this.tune+=.01*e;const sd=Math.sqrt(this.h.reduce((q,x)=>q+(x-s)**2,0)/this.h.length);this.n++;this.p+=sd<1.2?(Math.abs(e)<.25?1:Math.abs(e)<.38?.6:.2):.5}}
   get pct(){return this.n<25?null:Math.round(100*Math.min(1,this.p/this.n/.9))}}
  const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');

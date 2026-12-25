@@ -2,13 +2,13 @@
 const $=i=>document.getElementById(i);let tt=0;const toast=m=>{$('toast').textContent=m;$('toast').className='on';clearTimeout(tt);tt=setTimeout(()=>$('toast').className='',5000)};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('kar_'+k);localStorage.setItem('kar_'+k,v)}catch(e){return null}};
 // ---- Som ----
-let house,refAn,ac,voices,music,full,ref,wet,lim,ready=null;
+let house,chAn,clean=null,acd=new Gab.Acordes(),refAn,ac,voices,music,full,ref,wet,lim,ready=null;
 function audio(){
  if(!ac){ac=new AudioContext({latencyHint:0});voices=ac.createGain();music=ac.createGain();full=ac.createGain();ref=ac.createGain();lim=ac.createWaveShaper();lim.curve=Float32Array.from({length:4097},(_,i)=>{const x=(i/2048-1)*3,a=Math.abs(x);return Math.sign(x)*(a<.7?a:.7+.28*Math.tanh((a-.7)/.28))});const pre=ac.createGain();pre.gain.value=1/3;
   // Os compressores do navegador seguram o som 6 ms cada. Aqui o limite é imediato, e a voz já chega comprimida.
   const comp=ac.createGain();const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;voices.connect(hp).connect(comp);comp.connect(full);
   const n=ac.sampleRate*1.4|0,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-5*i/n)*(i<900?i/900:1)}const rv=ac.createConvolver();rv.buffer=b;wet=ac.createGain();comp.connect(rv).connect(wet).connect(full);wet.gain.value=.18;
-  house=ac.createGain();music.connect(house).connect(full);refAn=ac.createAnalyser();refAn.fftSize=4096;refAn.smoothingTimeConstant=0;full.connect(pre).connect(lim).connect(ac.destination);lim.connect(ref);ref.connect(refAn);ready=ac.audioWorklet.addModule('aec.js')}
+  house=ac.createGain();music.connect(house).connect(full);chAn=ac.createAnalyser();chAn.fftSize=8192;chAn.smoothingTimeConstant=0;house.connect(chAn);refAn=ac.createAnalyser();refAn.fftSize=4096;refAn.smoothingTimeConstant=0;full.connect(pre).connect(lim).connect(ac.destination);lim.connect(ref);ref.connect(refAn);ready=ac.audioWorklet.addModule('aec.js')}
  if(ac.state!=='running')ac.resume();return ready;
 }
 document.addEventListener('pointerdown',()=>audio(),{capture:true});
@@ -36,7 +36,7 @@ function joined(c){
 async function wire(m,s){
  await audio();if(m.node){m.node.port.postMessage({stop:1});m.node.disconnect();m.gain.disconnect()}m.node=new AudioWorkletNode(ac,'mic',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});m.gain=ac.createGain();ref.connect(m.node);m.node.connect(m.gain).connect(voices);mix(m);
  m.node.port.postMessage({cancel:$('cancel').checked});
- m.node.port.onmessage=({data:d})=>{m.st=d;if(playing()&&d.rms>.004&&m.score)m.score.add(pos()-.12-d.buf,d.f,d.c);else if(playing()&&m.score&&m.score.ref)m.score.add(pos()-.12-d.buf,0,0)};
+ m.node.port.onmessage=({data:d})=>{m.st=d;if(!playing()||!m.score)return;const v=d.rms>.004,t=pos()-.12-d.buf,f=v?d.f:0,c=v?d.c:0;m.score.add(t,performance.now()/1000-.12-d.buf,f,c);if(cur.guia)cur.guia.hear(m.id,t,f,c)};
  s.on('data',d=>{const b=d instanceof ArrayBuffer?d:d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):null;if(!b||b.byteLength<10||b.byteLength>8000||!m.node)return;const v=new DataView(b),a=b.slice(8);const r=v.getUint32(4,true);if(r<8000||r>192000)return;m.node.port.postMessage({s:v.getUint32(0,true),r,a},[a])});
  const k=mics.size>8?4:mics.size>4?2:1;for(const x of mics.values())if(x.node)x.node.port.postMessage({skip:k});
 }
@@ -56,11 +56,11 @@ function add(s){list.push(s);queue();if(!cur)go(s);else toast('Entrou na fila'+(
 function queue(){$('queue').textContent='';for(const s of list){const b=document.createElement('button');b.textContent=(s===cur?'Tocando: ':'')+(s.name||'Vídeo do YouTube '+s.yt)+(s.by?' · '+s.by:'');b.onclick=()=>go(s);$('queue').append(b)}}
 function api(){return ytApi=ytApi||new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;no()};document.head.append(s)})}
 async function go(s){
- audio();if(el)el.pause();if(yt){yt.destroy();yt=null}$('yt').innerHTML='<div id="ytp"></div>';cur=s;lyr=[];melody=null;for(const m of mics.values())m.score=null;$('empty').hidden=true;$('ctl').hidden=false;$('yt').hidden=!s.yt;$('lyr').hidden=!!s.yt;$('fileopts').hidden=!!s.yt;$('fileopts').style.display=s.yt?'none':'grid';$('share').hidden=!(s.yt&&!tab&&navigator.mediaDevices.getDisplayMedia&&!/Android|iPhone|iPad/i.test(navigator.userAgent));queue();
+ audio();if(el)el.pause();if(yt){yt.destroy();yt=null}$('yt').innerHTML='<div id="ytp"></div>';cur=s;lyr=[];melody=null;acd=new Gab.Acordes();if(s.guia){s.guia.s.clear();s.guia.fix=null}$('gsec').hidden=false;for(const m of mics.values())m.score=null;$('empty').hidden=true;$('ctl').hidden=false;$('yt').hidden=!s.yt;$('lyr').hidden=!!s.yt;$('fileopts').hidden=!!s.yt;$('fileopts').style.display=s.yt?'none':'grid';$('share').hidden=!(s.yt&&!tab&&navigator.mediaDevices.getDisplayMedia&&!/Android|iPhone|iPad/i.test(navigator.userAgent));queue();
  if(s.yt){try{await api()}catch(e){return toast('Não consegui abrir o YouTube. Confira a internet.')}if(cur!==s)return;
   yt=new YT.Player('ytp',{videoId:s.yt,width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,origin:location.origin},events:{onReady:()=>{try{s.name=yt.getVideoData().title||s.name}catch(e){}queue();$('now').textContent=s.name||'';yt.playVideo();sync()},onStateChange:e=>{if(e.data===0)ended();if(!s.name)try{s.name=yt.getVideoData().title;queue()}catch(x){}sync()},onError:e=>toast(e.data===101||e.data===150?'O dono deste vídeo não deixa tocar fora do YouTube. Escolha outro.':'Este vídeo não abriu.')}});
  }else{if(!el){el=new Audio();src=ac.createMediaElementSource(el);vocals();el.onplay=el.onpause=el.onseeked=()=>sync();el.onended=ended}el.src=s.url;el.play().catch(()=>0);const k=store('l_'+s.name);if(k)lyr=Song.lrc(k);show();tune(s)}
- for(const m of mics.values())m.score=new Song.Score(null);$('now').textContent=s.name||'';sync();
+ for(const m of mics.values())m.score=nota();$('now').textContent=s.name||'';sync();
 }
 function ended(){const r=[...mics.values()].filter(m=>m.score&&m.score.pct!==null).sort((a,b)=>b.score.pct-a.score.pct);if(r.length)toast('Resultado: '+r.map(m=>m.name+' '+m.score.pct).join(', ')+'.');tell({k:'fim',v:r.map(m=>[m.name,m.score.pct])});const i=list.indexOf(cur);sync();if(list[i+1])setTimeout(()=>go(list[i+1]),6000)}
 // Voz original: ela costuma estar no centro. Tira o centro acima dos graves.
@@ -68,12 +68,23 @@ let side=null,mid=null;
 function vocals(){const sp=ac.createChannelSplitter(2),mg=ac.createChannelMerger(2),dry=ac.createGain();src.connect(sp);src.connect(dry).connect(music);mid=dry;const s=ac.createGain(),l=ac.createGain(),r=ac.createGain();r.gain.value=-1;sp.connect(l,0);sp.connect(r,1);l.connect(s);r.connect(s);const inv=ac.createGain();inv.gain.value=-1;s.connect(mg,0,0);s.connect(inv);inv.connect(mg,0,1);
  const lo=ac.createBiquadFilter();lo.type='lowpass';lo.frequency.value=140;const m2=ac.createGain();m2.gain.value=.5;sp.connect(m2,0);sp.connect(m2,1);m2.connect(lo);side=ac.createGain();mg.connect(side);lo.connect(side);side.connect(music);vox()}
 function vox(){const v=$('vox').value/100;$('voxv').textContent=v===1?'inteira':v===0?'removida, quando está no centro':Math.round(v*100)+'%';if(mid){mid.gain.setTargetAtTime(v,ac.currentTime,.03);side.gain.setTargetAtTime((1-v)*.8,ac.currentTime,.03)}}$('vox').oninput=vox;
+// ---- Nota ----
+const nota=()=>{const n=new Gab.Nota(Song.Score,acd);if(melody)n.use(melody);return n};
+// Quem entra no meio da música também ganha nota.
+setInterval(()=>{if(cur&&playing())for(const m of mics.values())if(m.node&&!m.score)m.score=nota()},1000);
+const chb=new Float32Array(4096);setInterval(()=>{if(!ac||!cur||!playing()||cur.yt&&!clean)return;chAn.getFloatFrequencyData(chb);acd.push(performance.now()/1000,chb,ac.sampleRate)},100);
+setInterval(()=>{const g=cur&&cur.guia;if(g&&playing()){const a=g.fix&&[g.fix.d,Math.round(g.fix.tom*2)]+'',f=g.search();if(f&&[f.d,Math.round(f.tom*2)]+''!==a){melody=g.ref();for(const m of mics.values())if(m.score)m.score.use(melody)}}gtext()},4000);
+function gtext(){if(!cur)return;const g=cur.guia,p=$('gstate'),tom=g&&g.fix?Math.round(g.fix.tom):0;
+ p.textContent=cur.gbusy?'Aprendendo a melodia da música original.':g?g.fix?'Pela música original: a nota certa na hora certa.'+(tom?' Esta versão está '+Math.abs(tom)+(Math.abs(tom)===1?' semitom':' semitons')+(tom>0?' acima.':' abaixo.'):''):'Música original pronta. Cantem uns 15 segundos e eu encaixo com o vídeo. O que já foi cantado também conta.':melody?'Pela voz original desta gravação: a nota certa na hora certa.':!cur.yt||clean?'Pelos acordes: mede se a voz combina com o que está tocando.':'Só pela firmeza da voz, porque não ouço o vídeo. Para melhorar, '+($('share').hidden?'':'toque em Deixar ouvir o som do YouTube ou ')+'abra a música original.'}
+$('gab').onclick=()=>pick('audio/*,.mp3,.m4a,.wav,.flac',async([f])=>{const s=cur;if(!s)return;await audio();s.gbusy=true;gtext();try{const {o,rate}=await melodyOf(f);if(o.filter(Boolean).length/o.length<.12){toast('Não achei uma voz clara nesse arquivo. Abra a gravação com o cantor.')}else{s.guia=new Gab.Guia(o,480/rate,512/rate);for(const m of mics.values())if(m.score)for(const x of m.score.h)s.guia.hear(m.id,...x);if(cur===s){melody=null;for(const m of mics.values())if(m.score)m.score.guide=null}}}catch(e){toast('Não consegui ler esse arquivo.')}s.gbusy=false;gtext()});
 // Melodia da voz original, para comparar com quem canta.
+async function melodyOf(file){
+ const b=await ac.decodeAudioData(await file.arrayBuffer()),st=Math.round(b.sampleRate/12000),rate=b.sampleRate/st,n=Math.floor(b.length/st),low=async c=>{const L=b.getChannelData(c),x=new Float32Array(n);let a=0,d=0;for(let i=0,k=0;i<n;i++){for(let j=0;j<st;j++,k++){a+=.35*(L[k]-a);d+=.35*(a-d)}x[i]=d;if(i%500000===0)await new Promise(z=>setTimeout(z))}return x};
+ const L=await low(0),R=b.numberOfChannels>1?await low(1):L.slice(),src=await Promise.all(['aec.js','melodia.js'].map(async u=>(await fetch(u)).text())),w=new Worker(URL.createObjectURL(new Blob([src.join(';')+';onmessage=({data:d})=>postMessage(melodia(d.L,d.R,d.rate))'],{type:'text/javascript'})));
+ return new Promise((ok,no)=>{w.onmessage=({data:o})=>{w.terminate();ok({o,rate})};w.onerror=e=>{w.terminate();no(e)};w.postMessage({L,R,rate},[L.buffer,R.buffer])});
+}
 async function tune(s){
- try{const b=await ac.decodeAudioData(await s.file.arrayBuffer());if(cur!==s)return;const st=Math.round(b.sampleRate/12000),rate=b.sampleRate/st,n=Math.floor(b.length/st),low=async c=>{const L=b.getChannelData(c),x=new Float32Array(n);let a=0,d=0;for(let i=0,k=0;i<n;i++){for(let j=0;j<st;j++,k++){a+=.35*(L[k]-a);d+=.35*(a-d)}x[i]=d;if(i%500000===0)await new Promise(z=>setTimeout(z))}return x};
-  const L=await low(0),R=b.numberOfChannels>1?await low(1):L.slice(),src=await Promise.all(['aec.js','melodia.js'].map(async u=>(await fetch(u)).text())),w=new Worker(URL.createObjectURL(new Blob([src.join(';')+';onmessage=({data:d})=>postMessage(melodia(d.L,d.R,d.rate))'],{type:'text/javascript'})));
-  w.onmessage=({data:o})=>{w.terminate();if(cur!==s)return;if(o.filter(Boolean).length/o.length>.12){melody=t=>o[Math.round((t*rate-512)/480)]||0;for(const m of mics.values())m.score=new Song.Score(melody);$('lstate').textContent='Encontrei a melodia da voz original. A nota compara cada cantor com ela.'}else $('lstate').textContent='Não achei uma voz clara nesta música. A nota mede a afinação.'};w.postMessage({L,R,rate},[L.buffer,R.buffer])
- }catch(e){$('lstate').textContent='Não consegui analisar a voz desta música. A nota mede a afinação.'}
+ try{const {o,rate}=await melodyOf(s.file);if(cur!==s||s.guia)return;if(o.filter(Boolean).length/o.length>.12){melody=t=>o[Math.round((t*rate-512)/480)]||0;for(const m of mics.values())if(m.score)m.score.use(melody)}}catch(e){}gtext();
 }
 // ---- Letra ----
 let shown=-2;
@@ -95,7 +106,7 @@ $('file').onclick=()=>pick('audio/*,.mp3,.m4a,.wav,.flac',v=>{audio();v.forEach(
 $('play').onclick=()=>{audio();if(cur.yt)playing()?yt.pauseVideo():yt.playVideo();else el.paused?el.play():el.pause()};$('seek').oninput=e=>{const t=len()*e.target.value/1000;cur.yt?yt.seekTo(t,true):el.currentTime=t;sync()};
 $('echo').oninput=e=>{audio();wet.gain.value=e.target.value/100};$('vall').oninput=()=>{audio();apply()};$('cancel').onchange=e=>{for(const m of mics.values())if(m.node)m.node.port.postMessage({cancel:e.target.checked})};
 // O YouTube não entrega o som à página. No computador, a pessoa pode compartilhar o som desta aba, só para limpar os microfones.
-let ts=null;$('share').onclick=async()=>{await audio();try{const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false,echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:true,selfBrowserSurface:'include'});if(!s.getAudioTracks().length){s.getTracks().forEach(t=>t.stop());return toast('Marque "Compartilhar áudio da guia" e tente de novo.')}s.getVideoTracks().forEach(t=>t.enabled=false);tab=s;ts=ac.createMediaStreamSource(s);lim.disconnect(ref);ts.connect(ref);$('share').hidden=true;s.getAudioTracks()[0].onended=()=>{ts.disconnect();ts=tab=null;lim.connect(ref);$('share').hidden=false}}catch(e){toast('Sem o som da aba, a música do YouTube pode vazar nos microfones.')}};
+let ts=null;$('share').onclick=async()=>{await audio();try{const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false,echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:true,selfBrowserSurface:'include'});if(!s.getAudioTracks().length){s.getTracks().forEach(t=>t.stop());return toast('Marque "Compartilhar áudio da guia" e tente de novo.')}s.getVideoTracks().forEach(t=>t.enabled=false);tab=s;ts=ac.createMediaStreamSource(s);lim.disconnect(ref);ts.connect(ref);$('share').hidden=true;clean=new AudioWorkletNode(ac,'limpa',{numberOfInputs:2,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});lim.connect(clean,0,0);ts.connect(clean,0,1);clean.connect(chAn);gtext();s.getAudioTracks()[0].onended=()=>{ts.disconnect();clean.disconnect();try{lim.disconnect(clean)}catch(e){}clean=null;ts=tab=null;lim.connect(ref);gtext();$('share').hidden=false}}catch(e){toast('Sem o som da aba, a música do YouTube pode vazar nos microfones.')}};
 // ---- Celular de fora: volume pela parede ----
 let gd=null,det=null,ctlv=null,vdb=0,vlast=0;
 const vbins=new Float32Array(2048);

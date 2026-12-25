@@ -4,8 +4,9 @@ let ac,an,peer,id,c=null,state='',last=0,warned=0,log=[],r1=null;
 const rnd=()=>[...crypto.getRandomValues(new Uint8Array(15))].map(x=>'abcdefghijkmnpqrstuvwxyz23456789'[x&31]).join(''),f=new Float32Array(2048);
 const link=()=>new URL('../karaoke/fora.html',location.href).href+'#'+id;
 $('go').onclick=async()=>{$('go').disabled=true;
- try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});ac=new AudioContext();an=ac.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;ac.createMediaStreamSource(s).connect(an)}catch(e){$('go').disabled=false;$('go').textContent='Permita o microfone e toque de novo';return}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});ac=new AudioContext();an=ac.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;ac.createMediaStreamSource(s).connect(an);agc(s)}catch(e){$('go').disabled=false;$('go').textContent='Permita o microfone e toque de novo';return}
  show('a',false);show('b',true);wake();room();setInterval(()=>{r1=levels();if(wall)wall.inside(performance.now(),r1)},40);setInterval(()=>{if(wall)chk()},150)};
+function agc(s){const g=s.getAudioTracks()[0].getSettings();if(g.autoGainControl||g.noiseSuppression)$('hist').textContent='Este aparelho mexe sozinho no volume do microfone. As medidas podem variar alguns dB.'}
 async function wake(){try{await navigator.wakeLock.request('screen')}catch(e){$('hist').textContent='Deixe a tela deste aparelho sempre ligada nos ajustes.'}}document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac){ac.resume();wake()}});
 function levels(){an.getFloatFrequencyData(f);const w=ac.sampleRate/4096;return Parede.HZ.map(h=>{let s=0;const a=Math.max(1,Math.round(h/1.122/w)),e=Math.max(a,Math.round(h*1.122/w));for(let k=a;k<=e&&k<2048;k++)s+=10**(f[k]/10);return 10*Math.log10(s+1e-12)})}
 function room(){id=id||'autoeq-'+rnd();peer=new Peer(id,window.PEER||{debug:0});
@@ -19,6 +20,9 @@ const tell=(s,leak=0)=>{if(c&&c.open)c.send({s,leak})};
 function beep(){if(navigator.vibrate)navigator.vibrate([250,120,250]);if(!$('snd').checked)return;for(const t of[0,.35]){const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.frequency.value=1320;g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(.25,n+.02);g.gain.linearRampToValueAtTime(0,n+.25);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+.3)}}
 
 // ---- Passos: silêncio, música, vigia ----
+const lim=()=>+$('lim').value;
+function limText(){const v=lim();$('limv').textContent=v+' dB';$('limt').textContent=v<=2?'Praticamente não dá para ouvir lá fora.':v<=6?'Bem baixinho. Só se nota em silêncio.':v<=12?'Dá para ouvir, mas baixo.':v<=20?'Dá para ouvir com clareza.':'Alto. Só use se não houver vizinho perto.';try{localStorage.setItem('vigia_db',v)}catch(e){}}
+try{const v=localStorage.getItem('vigia_db');if(v!==null)$('lim').value=v}catch(e){}$('lim').oninput=limText;limText();
 let step='',t0=0,lastFit=0,lastSay=0,hits=0;
 function begin(){step='espera';prog(null);say('','1 de 2: silêncio','Deixe o outro celular lá fora, parado. Pause a música aqui dentro e feche a porta.');act('Está em silêncio',()=>{act();wall.start('silencio');step='silencio';tell('Medindo o silêncio. Não mexa neste celular.')});$('mk').hidden=true;tell('Coloque este celular onde a música não deve chegar.')}
 $('redo').onclick=()=>{if(c)begin()};
@@ -31,12 +35,13 @@ function chk(){
  else if(step==='musica'){if(!w.music()&&sec>1.5){step='toque';prog(null);return}prog(Math.min(1,sec/15));say('','Medindo a parede','Deixe tocando no mesmo volume por 15 segundos.');if(sec>=15){hits=w.learn();step='vigia';prog(null);state='';lastFit=now}}
  else if(step==='vigia'){
   if(now-lastFit>2000){lastFit=now;w.refine();hits=w.a.filter(x=>x!==null).length}
-  const L=+$('lim').value,was=w.bad,bad=w.watch(L,now),o=w.over;if(o===null)return;const need=Math.max(1,Math.round(o-L)),inn=w.loud();
+  const L=lim(),was=w.bad,bad=w.watch(L,now),o=w.over;if(o===null)return;const need=Math.max(1,Math.round(o-L)),inn=w.loud();
   if(bad){if(!was||now-lastSay>1200){lastSay=now;say('bad','Abaixe o som',o>L?(need<=4?'Só um pouco: uns '+need+' dB.':need<=11?'Uns '+need+' dB. É quase metade do volume que você ouve.':'Bastante: uns '+need+' dB. Lá fora está bem alto.'):'Quase lá.')}
    if(now-warned>20000){warned=now;beep();log.unshift(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));$('hist').textContent='Avisos: '+log.slice(0,8).join(', ')+'.'}}
   else if(now-lastSay>1200||was){lastSay=now;!w.music()?say('','Em silêncio','Quando a música tocar, eu aviso se passar.'):say('ok','Tudo certo',hits<3?'Nesse volume, nada passa. Se aumentar, eu continuo medindo.':o<=0?'Lá fora não dá para ouvir.':'Chega bem fraco lá fora, dentro do que você escolheu.')}
+  if(now-lastNum>600){lastNum=now;num.push(o);if(num.length>4)num.shift();const a=num.reduce((x,y)=>x+y)/num.length,p=w.wall();$('n1').textContent=!w.music()||hits<3?'–':a<=-6?'nada':a<0?'< 0 dB':'+'+Math.round(a)+' dB';$('n2').textContent=p===null?'–':Math.round(p)+' dB'}
   const m=w.music()&&hits>=3&&o>-20;$('mk').hidden=!m;if(m){const safe=inn+L-o;$('mk').style.left='calc('+pos(safe)+'% - 2px)';$('mkt').textContent='Mantenha a barra antes da marca amarela.'}
   tell(bad?'A música está alta aqui fora.':o>0?'A música chega fraca aqui.':'Aqui está quieto.',bad?1:0)}
 }
-let wall=null,heard=0,back='';const pos=l=>Math.max(2,Math.min(100,(l+95)*1.25));
+let lastNum=0,num=[],wall=null,heard=0,back='';const pos=l=>Math.max(2,Math.min(100,(l+95)*1.25));
 function got(d){if(d&&d.k==='ping'){if(c)c.send({k:'pong',a:d.a,b:performance.now()});return}if(!d||!Array.isArray(d.r)||d.r.length!==31||!r1)return;const r=d.r.map(x=>Math.max(-120,Math.min(20,+x||-120))),n=performance.now();heard=n;let t=+d.t;if(!(Math.abs(t-n)<3000))t=n;wall.outside(t,r);if(n-last<120)return;last=n;$('l1').style.width=pos(Parede.Wall.level(r1))+'%';$('l2').style.width=pos(Parede.Wall.level(r))+'%'}

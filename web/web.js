@@ -1,6 +1,18 @@
 'use strict';
 // Ponte do AutoEQ para o navegador: faz com Web Audio o que o serviço do Android faz no app.
 // O navegador só alcança as músicas abertas aqui. Nada sai do aparelho.
+window.LIC=(()=>{
+ const A=window.AUTOEQ_API||'',K={kty:'EC',crv:'P-256',x:'KfY6stePcJNh2qySKccXDkTzvQmJKitdO6MO8U685Ns',y:'UPX2dS2gp6Net5LNRTIH7yCf3lT8CYjqr1L0igWLmUU'},T='autoeq-lic',now=()=>Math.floor(Date.now()/1000),un=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ let D={},B=null,ready=!A,busy=false,msg='';try{D=JSON.parse(localStorage.getItem(T))||{}}catch(e){}
+ const keep=()=>{try{localStorage.setItem(T,JSON.stringify(D))}catch(e){}};
+ if(A){if(!/^[a-f0-9]{64}$/.test(D.d||''))D={d:[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,'0')).join(''),first:now()};keep()}
+ const t=()=>{const n=now();if(n>(D.seen||0)+60){D.seen=n;keep()}return n<(D.seen||0)-86400?D.seen:n};
+ async function read(s){try{const [a,b]=s.split('.'),k=await crypto.subtle.importKey('jwk',K,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,un(b),new TextEncoder().encode(a)))return null;const o=JSON.parse(new TextDecoder().decode(un(a)));return o.d===D.d?o:null}catch(e){return null}}
+ async function sync(code){if(!A||busy)return;busy=true;let m='';try{const r=await fetch(A+'/v1/'+(code?'activate':'check'),{method:'POST',body:JSON.stringify({d:D.d,since:D.first,code})}),j=await r.json(),o=r.ok&&await read(j.token);if(o){B=o;D.token=j.token;keep();if(code)m='Assinatura ligada neste aparelho.'}else if(code)m=j.error||'Não consegui conferir o código.'}catch(e){if(code)m='Sem internet. Conecte e tente de novo.'}if(code)msg=m;busy=false}
+ const ok=()=>!ready||!A||t()<(B?B.e:D.first+7*86400);
+ if(A){(async()=>{if(D.token)B=await read(D.token);ready=true;sync()})();document.addEventListener('visibilitychange',()=>document.hidden||sync())}
+ return {ok,sync,id:()=>D.d,state:()=>A?{gate:true,ok:ok(),now:t(),kind:B?B.k:'trial',end:B?B.e:D.first+7*86400,until:B?B.u:0,ending:!!(B&&B.x),busy,msg,play:false}:{gate:false,ok:true}};
+})();
 window.AE=(()=>{
  const C=Curve,N=65536,KEY='autoeq',ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
  let S=read(ls.get(KEY)),ac=null,src,inp,ref,out,noise,chain=null,el=null,bypass=false,on=false,vol=.5,stream=null,job=null,queue=[],watch=0,later=0,gate=[null,null],keep=null;
@@ -102,20 +114,28 @@ window.AE=(()=>{
  const list=[];let cur=-1;
  function show(){const u=document.getElementById('songs');if(!u)return;u.textContent='';list.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.name.replace(/\.[^.]+$/,'');if(i===cur)b.className='cur';b.onclick=()=>go(i);u.append(b)});
   document.getElementById('pbox').style.display=list.length?'':'none';const p=el&&!el.paused;document.getElementById('pp').textContent=p?'Pausar':'Tocar';document.getElementById('now').textContent=cur<0?'':list[cur].name.replace(/\.[^.]+$/,'')}
- function go(i){if(!list[i])return;open();release();if(!el){el=new Audio();el.setAttribute('playsinline','');src=ac.createMediaElementSource(el);src.connect(inp);el.onended=()=>go(cur+1);el.onplay=el.onpause=()=>{show();wake()};el.ontimeupdate=()=>{const r=document.getElementById('seek');if(r&&document.activeElement!==r)r.value=el.duration?1000*el.currentTime/el.duration:0};
+ function go(i){if(!list[i])return;tabOff();open();release();if(!el){el=new Audio();el.setAttribute('playsinline','');src=ac.createMediaElementSource(el);src.connect(inp);el.onended=()=>go(cur+1);el.onplay=el.onpause=()=>{show();wake()};el.ontimeupdate=()=>{const r=document.getElementById('seek');if(r&&document.activeElement!==r)r.value=el.duration?1000*el.currentTime/el.duration:0};
    el.onerror=()=>say('Não consegui abrir esta música. Músicas do Apple Music são protegidas e não abrem aqui.')}
   if(el.src)URL.revokeObjectURL(el.src);cur=i;el.src=URL.createObjectURL(list[i]);const p=el.play();if(p)p.catch(()=>show());show();try{navigator.mediaSession.metadata=new MediaMetadata({title:list[i].name.replace(/\.[^.]+$/,''),artist:'AutoEQ'})}catch(e){}}
+ // Som de outra guia, no Chrome e no Edge do computador. A guia fica muda e toca aqui, já corrigida.
+ let guia=null;const canTab=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&navigator.mediaDevices.getSupportedConstraints().suppressLocalAudioPlayback&&!/Android|iPhone|iPad/i.test(navigator.userAgent));
+ function tabOff(){if(!guia)return;const g=guia;guia=null;g.n.disconnect();g.s.getTracks().forEach(t=>t.stop());tabShow()}
+ function tabShow(){const b=document.getElementById('tab');if(!b)return;b.style.display=canTab()?'':'none';b.textContent=guia?'Parar de corrigir a guia':'Corrigir o som de outra guia';document.getElementById('tabt').textContent=guia?'Tocando a guia por aqui, com a correção. Use o volume do computador.':''}
+ async function tab(){if(guia)return tabOff();open();let s;try{s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},selfBrowserSurface:'exclude',systemAudio:'exclude',surfaceSwitching:'exclude'})}catch(e){return}
+  const a=s.getAudioTracks()[0],stop=m=>{s.getTracks().forEach(t=>t.stop());say(m)};if(!a)return stop('Escolha uma guia e marque compartilhar o áudio.');if(!a.getSettings().suppressLocalAudioPlayback)return stop('Escolha uma guia do navegador, não a tela inteira. Senão o som sai em dobro.');
+  s.getVideoTracks().forEach(t=>t.enabled=false);if(el)el.pause();release();const n=ac.createMediaStreamSource(s);n.connect(inp);guia={s,n};a.onended=()=>{if(guia&&guia.s===s)tabOff()};tabShow()}
  async function wake(){try{if(el&&!el.paused){if(!keep)keep=await navigator.wakeLock.request('screen')}else if(keep){const k=keep;keep=null;k.release()}}catch(e){}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){keep=null;wake();if(ac&&ac.state!=='running')ac.resume()}});
  const say=m=>typeof toast==='function'&&toast(m);
  function pick(accept,many,f){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=many;i.style.display='none';document.body.append(i);i.onchange=()=>{const v=[...i.files];i.remove();if(v.length)f(v)};i.click()}
  function songs(){pick('audio/*,.mp3,.m4a,.aac,.wav,.flac',true,v=>{const k=list.length;list.push(...v);go(k)})}
  document.addEventListener('pointerdown',()=>{if(ac&&ac.state!=='running')ac.resume()},true);
- addEventListener('DOMContentLoaded',()=>{document.getElementById('pick').onclick=()=>{open();songs()};document.getElementById('pp').onclick=()=>{if(!el)return;open();if(el.paused){release();el.play()}else el.pause()};document.getElementById('seek').oninput=e=>{if(el&&el.duration)el.currentTime=el.duration*e.target.value/1000};show()});
+ addEventListener('DOMContentLoaded',()=>{document.getElementById('pick').onclick=()=>{open();songs()};document.getElementById('tab').onclick=tab;tabShow();document.getElementById('pp').onclick=()=>{if(!el)return;open();if(el.paused){release();el.play()}else el.pause()};document.getElementById('seek').oninput=e=>{if(el&&el.duration)el.currentTime=el.duration*e.target.value/1000};show()});
 
  return {
   load:()=>ls.get(KEY)||'{}',info:()=>JSON.stringify(info()),save:j=>{const k=key();S=read(j);ls.set(KEY,j);refresh();if(k!==key())native('info',info())},
-  power:v=>{on=v;S.on=v;if(v)open();refresh();native('info',info())},bypass:v=>{bypass=v;refresh(true);native('info',info())},
+  lic:()=>JSON.stringify(LIC.state()),licCode:c=>LIC.sync(c),licPage:()=>window.open('../assinar/#'+LIC.id(),'_blank'),
+  power:v=>{if(!LIC.ok()){v=false;if(el)el.pause()}on=v;S.on=v;if(v)open();refresh();native('info',info())},bypass:v=>{bypass=v;refresh(true);native('info',info())},
   measure,cancel:()=>{job=null;release()},monitor:v=>{watch=v?1:0;queue=[];native('monitor',{on:v})},
   frames:()=>{if(!watch)return '{"off":true}';const f=queue;queue=[];return JSON.stringify({ready:true,error:'',f})},
   getVolume:()=>vol,setVolume:v=>{vol=v},micOk:()=>true,wasLive:()=>false,hasLive:()=>false,openLive(){},

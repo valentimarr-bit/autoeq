@@ -60,5 +60,8 @@ if(typeof registerProcessor==='function'){
    if(this.gate<.002&&!this.go)o.fill(0);return true}
  }
  registerProcessor('mic',Mic);
+ // Tira as vozes do som da aba, para sobrar só o instrumental na conta dos acordes. Não toca em lugar nenhum.
+ registerProcessor('limpa',class extends AudioWorkletProcessor{constructor(){super();this.a=new Aec();this.a.skip=2;this.x=new Float64Array(B);this.d=new Float64Array(B);this.o=new Float64Array(B);this.n=0}
+  process(i,o){const x=i[0][0],d=i[1][0],q=o[0][0];for(let k=0;k<q.length;k++){this.x[this.n]=x?x[k]:0;this.d[this.n]=d?d[k]:0;q[k]=this.o[this.n];if(++this.n===B){this.n=0;this.o=this.a.block(this.x,this.d)}}return true}});
 }
 if(typeof module!=='undefined')module.exports={Aec,pitch,RFFT,B};
