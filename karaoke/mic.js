@@ -6,7 +6,7 @@ let ac,stream,peer,ctl,som,mute=false,seq=0,mus=null,off=0,best=1e9,yt=null,lv=0
 $('join').onclick=async()=>{
  const n=$('name').value.trim();try{localStorage.setItem('kar_nome',n)}catch(e){}$('join').disabled=true;$('st').className='soft';$('st').textContent='Abrindo o microfone.';
  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1,latency:0}})}catch(e){$('join').disabled=false;$('st').className='warn';$('st').textContent=e.name==='NotAllowedError'?'Permita o microfone neste site e toque de novo.':'O microfone está em uso por outro app.';return}
- ac=new AudioContext({latencyHint:'interactive'});await ac.audioWorklet.addModule('envio.js');const s=ac.createMediaStreamSource(stream),w=new AudioWorkletNode(ac,'envio',{numberOfOutputs:1});s.connect(w);const z=ac.createGain();z.gain.value=0;w.connect(z).connect(ac.destination);
+ ac=new AudioContext({latencyHint:0});await ac.audioWorklet.addModule('envio.js');const s=ac.createMediaStreamSource(stream),w=new AudioWorkletNode(ac,'envio',{numberOfOutputs:1});s.connect(w);const z=ac.createGain();z.gain.value=0;w.connect(z).connect(ac.destination);
  w.port.onmessage=({data:a})=>{let m=0;for(let i=0;i<a.length;i+=4)m=Math.max(m,Math.abs(a[i]));lv=Math.max(m/32768,lv*.85);const d=som&&som.dataChannel;if(mute)a.fill(0);const b=new ArrayBuffer(8+a.byteLength),v=new DataView(b);v.setUint32(0,seq++,true);v.setUint32(4,ac.sampleRate,true);new Int16Array(b,8).set(a);if(d&&d.readyState==='open'&&d.bufferedAmount<24000)try{d.send(b)}catch(e){}};
  $('enter').hidden=true;$('enter').style.display='none';$('live').hidden=false;$('live').append($('tpl').content);ui();wake();link(n);
 };
@@ -16,7 +16,7 @@ function link(n){
  peer.on('error',e=>{if(e.type==='peer-unavailable'){$('st').className='warn';$('st').textContent='A sala não está aberta. Confira a tela do karaokê e leia o código de novo.'}again(n)});
 }
 let re=0;function again(n){if(out||re)return;$('st').textContent='A conexão caiu. Tentando de novo.';re=setTimeout(()=>{re=0;try{peer.destroy()}catch(e){}link(n)},2500)}
-function ping(){if(ctl&&ctl.open)ctl.send({k:'ping',a:performance.now()})}setInterval(ping,3000);
+function ping(){if(ctl&&ctl.open)ctl.send({k:'ping',a:performance.now(),r:best<900?Math.round(best):0,m:Math.round(1000*(ac.baseLatency||0)+1000*((stream.getAudioTracks()[0].getSettings()||{}).latency||0)),bt:/bluetooth|airpods|buds|headset|hands-free/i.test(stream.getAudioTracks()[0].label)})}setInterval(ping,2000);
 function got(d){
  if(d.k==='pong'){const r=performance.now()-d.a;if(r<best+3){best=Math.min(best,r);off=d.b-(d.a+r/2)}best+=.2}
  else if(d.k==='mus'){const c=!mus||mus.yt!==d.yt;mus=d;$('song').textContent=d.n||'Esperando a música.';$('see').hidden=!d.yt||!!yt;if(c&&yt){yt.destroy();yt=null;$('v').hidden=true;if(d.yt)video()}follow()}

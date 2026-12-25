@@ -41,16 +41,21 @@ function pitch(x,rate=12000,lo=70,hi=1000){
  for(const q of pk)if(n[q]>=.9*best){const a=n[q-1],b=n[q],c=n[q+1],d=(a-c)/(2*(a-2*b+c)||1);return {f:rate/(q+d),c:b}}return {f:0,c:0}}
 if(typeof registerProcessor==='function'){
  class Mic extends AudioWorkletProcessor{
-  constructor(){super();this.q=new Float32Array(1<<17);this.w=0;this.rd=0;this.go=false;this.ratio=1;this.fill=0;this.want=.045;this.last=-1;this.aec=new Aec();this.xb=new Float64Array(B);this.db=new Float64Array(B);this.n=0;this.out=new Float64Array(B);this.old=new Float64Array(B);this.pb=new Float64Array(1024);this.lp=0;this.lp2=0;this.dc=0;this.pc=0;this.t=0;this.rms=0;this.gate=0;this.cancel=true;this.lost=0;
+  constructor(){super();this.q=new Float32Array(1<<17);this.w=0;this.rd=0;this.go=false;this.ratio=1;this.fill=0;this.want=.02;this.low=9;this.lt=0;this.hold=0;this.cg=1;this.last=-1;this.aec=new Aec();this.xb=new Float64Array(B);this.db=new Float64Array(B);this.n=0;this.out=new Float64Array(B);this.old=new Float64Array(B);this.pb=new Float64Array(1024);this.lp=0;this.lp2=0;this.dc=0;this.pc=0;this.t=0;this.rms=0;this.gate=0;this.cancel=true;this.lost=0;
    this.port.onmessage=({data:m})=>{if(m.skip){this.aec.skip=m.skip;return}if(m.cancel!==undefined){this.cancel=m.cancel;return}if(m.stop){this.end=true;return}
-    const s=m.s,a=new Int16Array(m.a),M=this.q.length-1;this.rate=m.r;if(this.last>=0&&s<=this.last)return;let gap=this.last<0?0:s-this.last-1;if(gap>50){this.go=false;gap=0}this.lost+=gap;for(let i=0;i<gap*a.length;i++)this.q[this.w++&M]=0;this.last=s;for(let i=0;i<a.length;i++)this.q[this.w++&M]=a[i]/32768}}
+    const s=m.s,a=new Int16Array(m.a),M=this.q.length-1;this.rate=m.r;if(this.last>=0&&s<=this.last){const at=this.w-(this.last-s+1)*a.length;if(at>this.rd+4&&this.last-s<50){for(let i=0;i<a.length;i++)this.q[at+i&M]=a[i]/32768;this.lost--}return} // chegou fora de ordem, mas ainda dá tempo
+    let gap=this.last<0?0:s-this.last-1;if(gap>50){this.go=false;gap=0}this.lost+=gap;for(let i=0;i<gap*a.length;i++)this.q[this.w++&M]=0;this.last=s;for(let i=0;i<a.length;i++)this.q[this.w++&M]=a[i]/32768}}
   process(inp,out){if(this.end)return false;const x=inp[0][0],o=out[0][0],n=o.length,M=this.q.length-1;
    const r0=(this.rate||48000)/sampleRate,have=this.w-this.rd;if(!this.go&&have>=this.want*(this.rate||48000)*1.2){this.rd=this.w-this.want*(this.rate||48000);this.go=true;this.fill=this.want;this.ratio=1}
-   if(this.go){const sec=(this.w-this.rd)/(this.rate||48000);this.fill+=.002*(sec-this.fill);const er=this.fill-this.want;this.ratio=1+Math.max(-.004,Math.min(.004,er*.05));if(sec<0){this.go=false;this.want=Math.min(.12,this.want+.01)}else if(sec>.35){this.rd=this.w-this.want*(this.rate||48000);this.fill=this.want}}
+   if(this.go){const sec=(this.w-this.rd)/(this.rate||48000);this.low=Math.min(this.low,sec);this.fill+=.004*(sec-this.fill);const er=this.fill-this.want;this.ratio=1+Math.max(-.006,Math.min(.006,er*.3));if(sec<0){this.go=false;this.want=Math.min(.12,this.want+.008);this.hold=currentTime+20;this.low=9;this.lt=currentTime}else if(sec>this.want+.15){this.rd=this.w-this.want*(this.rate||48000);this.fill=this.want}}
+   // A espera acompanha a rede: encolhe enquanto sobra folga e cresce quando falta som.
+   if(this.go&&currentTime-this.lt>2){const f=this.low-.004;if(f>.002&&currentTime>this.hold)this.want=Math.max(.006,this.want-Math.min(.006,f*.6));this.low=9;this.lt=currentTime}
    for(let i=0;i<n;i++){let d=0;if(this.go){const k=Math.floor(this.rd),f=this.rd-k;if(k+2<this.w){const q=this.q,a=q[k-1&M],b=q[k&M],c=q[k+1&M],e=q[k+2&M];d=b+.5*f*(c-a+f*(2*a-5*b+4*c-e+f*(3*(b-c)+e-a)));this.rd+=r0*this.ratio}}
     this.xb[this.n]=x?x[i]:0;this.db[this.n]=d;o[i]=this.out[this.n]*this.gate;
-    if(++this.n===B){this.n=0;const v=this.cancel?this.aec.block(this.xb,this.db):Float64Array.from(this.db);this.out=v;let s=0;for(const u of v)s+=u*u;s=Math.sqrt(s/B);this.rms+=(s>this.rms?.6:.08)*(s-this.rms);const open=this.rms>.004;this.gate+=(open?.35:.02)*((open?1:0)-this.gate);
-     for(const u of v){this.lp+=.35*(u-this.lp);this.lp2+=.35*(this.lp-this.lp2);if((this.pc++&3)===0){this.pb.copyWithin(0,1);this.pb[1023]=this.lp2}}
+    if(++this.n===B){this.n=0;const v=this.cancel?this.aec.block(this.xb,this.db):Float64Array.from(this.db);let s=0;for(const u of v)s+=u*u;s=Math.sqrt(s/B);this.rms+=(s>this.rms?.6:.08)*(s-this.rms);const open=this.rms>.004;this.gate+=(open?.35:.02)*((open?1:0)-this.gate);
+     // Compressor simples, sem atraso: segura os gritos e levanta a voz baixa.
+     const lv=this.rms>.063?Math.pow(this.rms/.063,-.6):1;this.cg+=(lv<this.cg?.5:.04)*(lv-this.cg);const cg=this.cg*1.5;
+     for(let j=0;j<B;j++){const u=v[j];this.out[j]=u*cg;this.lp+=.35*(u-this.lp);this.lp2+=.35*(this.lp-this.lp2);if((this.pc++&3)===0){this.pb.copyWithin(0,1);this.pb[1023]=this.lp2}}
      if(++this.t%8===0){const p=this.rms>.004?pitch(this.pb,sampleRate/4):{f:0,c:0};this.port.postMessage({rms:this.rms,f:p.f,c:p.c,erle:this.aec.erle,buf:this.fill,lost:this.lost})}}}
    if(this.gate<.002&&!this.go)o.fill(0);return true}
  }

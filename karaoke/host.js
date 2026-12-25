@@ -4,10 +4,11 @@ const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem('kar_'+k);l
 // ---- Som ----
 let house,refAn,ac,voices,music,full,ref,wet,lim,ready=null;
 function audio(){
- if(!ac){ac=new AudioContext({latencyHint:'interactive'});voices=ac.createGain();music=ac.createGain();full=ac.createGain();ref=ac.createGain();lim=ac.createDynamicsCompressor();lim.threshold.value=-6;lim.ratio.value=12;lim.knee.value=6;lim.attack.value=.003;lim.release.value=.15;
-  const comp=ac.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=3;const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;voices.connect(hp).connect(comp);comp.connect(full);
+ if(!ac){ac=new AudioContext({latencyHint:0});voices=ac.createGain();music=ac.createGain();full=ac.createGain();ref=ac.createGain();lim=ac.createWaveShaper();lim.curve=Float32Array.from({length:4097},(_,i)=>{const x=(i/2048-1)*3,a=Math.abs(x);return Math.sign(x)*(a<.7?a:.7+.28*Math.tanh((a-.7)/.28))});const pre=ac.createGain();pre.gain.value=1/3;
+  // Os compressores do navegador seguram o som 6 ms cada. Aqui o limite é imediato, e a voz já chega comprimida.
+  const comp=ac.createGain();const hp=ac.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;voices.connect(hp).connect(comp);comp.connect(full);
   const n=ac.sampleRate*1.4|0,b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-5*i/n)*(i<900?i/900:1)}const rv=ac.createConvolver();rv.buffer=b;wet=ac.createGain();comp.connect(rv).connect(wet).connect(full);wet.gain.value=.18;
-  house=ac.createGain();music.connect(house).connect(full);refAn=ac.createAnalyser();refAn.fftSize=4096;refAn.smoothingTimeConstant=0;full.connect(lim).connect(ac.destination);lim.connect(ref);ref.connect(refAn);ready=ac.audioWorklet.addModule('aec.js')}
+  house=ac.createGain();music.connect(house).connect(full);refAn=ac.createAnalyser();refAn.fftSize=4096;refAn.smoothingTimeConstant=0;full.connect(pre).connect(lim).connect(ac.destination);lim.connect(ref);ref.connect(refAn);ready=ac.audioWorklet.addModule('aec.js')}
  if(ac.state!=='running')ac.resume();return ready;
 }
 document.addEventListener('pointerdown',()=>audio(),{capture:true});
@@ -28,7 +29,7 @@ function joined(c){
   const m={id:c.peer,c,name:'Microfone '+(mics.size+1),vol:1,mute:false,score:null};mics.set(c.peer,m);card(m);sync(m);count()});
  c.on('data',d=>{const m=mics.get(c.peer);if(!m||!d||typeof d!=='object')return;
   if(d.k==='nome'){m.name=String(d.v).slice(0,24)||m.name;m.el.querySelector('b').textContent=m.name}
-  else if(d.k==='ping')m.c.send({k:'pong',a:d.a,b:performance.now()});
+  else if(d.k==='ping'){m.c.send({k:'pong',a:d.a,b:performance.now()});m.net=+d.r||0;m.cap=Math.min(300,+d.m||0);m.bt=!!d.bt}
   else if(d.k==='pedir'){const y=Song.ytId(d.v);if(y){add({yt:y,by:m.name});m.c.send({k:'ok'})}else m.c.send({k:'nao'})}});
  const gone=()=>{const m=mics.get(c.peer);if(!m||m.c!==c)return;if(m.node){m.node.port.postMessage({stop:1});m.node.disconnect();m.gain.disconnect()}m.el.remove();mics.delete(c.peer);count()};c.on('close',gone);c.on('error',gone);c.on('iceStateChanged',s=>{if(s==='failed'||s==='closed')gone()});
 }
@@ -39,8 +40,12 @@ async function wire(m,s){
  s.on('data',d=>{const b=d instanceof ArrayBuffer?d:d.buffer?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):null;if(!b||b.byteLength<10||b.byteLength>8000||!m.node)return;const v=new DataView(b),a=b.slice(8);const r=v.getUint32(4,true);if(r<8000||r>192000)return;m.node.port.postMessage({s:v.getUint32(0,true),r,a},[a])});
  const k=mics.size>8?4:mics.size>4?2:1;for(const x of mics.values())if(x.node)x.node.port.postMessage({skip:k});
 }
+// Atraso estimado da voz: do celular até a caixa, em milissegundos.
+const delay=m=>{const out=ac?Math.round(1000*((ac.baseLatency||0)+(ac.outputLatency||0))):0,app=Math.round(1000*((m.st&&m.st.buf)||0)+16),net=Math.round((m.net||0)/2);return {cel:m.cap||0,net,app,out,all:(m.cap||0)+net+app+out}};
+setInterval(()=>{for(const m of mics.values()){const e=m.el.querySelector('.dl');if(!m.st){e.textContent='';continue}const d=delay(m);e.textContent='Atraso: '+d.all+' ms'+(m.bt?'. O celular está usando microfone Bluetooth, que atrasa muito. Use o dele mesmo.':d.net>25?'. A rede está lenta. Use Wi-Fi de 5 GHz, perto do roteador.':'');e.title='Celular '+d.cel+', rede '+d.net+', app '+d.app+', saída '+d.out}
+ const o=ac?1000*(ac.outputLatency||0):0;$('lag').textContent=mics.size?o>90?'A sua caixa atrasa '+Math.round(o)+' ms, como costuma acontecer no Bluetooth. Ligue a caixa por cabo P2 ou use o alto-falante do aparelho.':'Se a voz sair atrasada, ligue a caixa por cabo. No Bluetooth, a própria caixa atrasa de 100 a 300 ms, e nenhum app consegue tirar.':''},1500);
 const mix=m=>{if(m.gain)m.gain.gain.setTargetAtTime(m.mute?0:m.vol,ac.currentTime,.02)};
-function card(m){const e=document.createElement('div');e.className='mic';e.innerHTML='<div class="row"><b class="g"></b><span class="sc"></span></div><div class="lv"><i></i></div><div class="row"><input type="range" class="g" min="0" max="200" value="100" aria-label="Volume"><button data-a="m">Silenciar</button><button data-a="x">Tirar</button></div>';e.querySelector('b').textContent=m.name;m.el=e;
+function card(m){const e=document.createElement('div');e.className='mic';e.innerHTML='<div class="row"><b class="g"></b><span class="sc"></span></div><div class="lv"><i></i></div><span class="soft dl" style="font-size:14px"></span><div class="row"><input type="range" class="g" min="0" max="200" value="100" aria-label="Volume"><button data-a="m">Silenciar</button><button data-a="x">Tirar</button></div>';e.querySelector('b').textContent=m.name;m.el=e;
  e.querySelector('input').oninput=x=>{m.vol=x.target.value/100;mix(m)};e.querySelector('[data-a=m]').onclick=x=>{m.mute=!m.mute;x.target.textContent=m.mute?'Ativar':'Silenciar';mix(m);m.c.send({k:'mudo',v:m.mute})};e.querySelector('[data-a=x]').onclick=()=>{m.c.send({k:'fora'});setTimeout(()=>m.c.close(),300)};$('mics').append(e)}
 function count(){$('count').textContent=mics.size?'('+mics.size+')':'';$('nomic').hidden=mics.size>0}
 const tell=o=>{for(const m of mics.values())try{m.c.send(o)}catch(e){}};
@@ -97,7 +102,7 @@ const vbins=new Float32Array(2048);
 function levels(){refAn.getFloatFrequencyData(vbins);const w=ac.sampleRate/4096;return Leak.HZ.map(h=>{let s=0;const a=Math.max(1,Math.round(h/1.122/w)),b=Math.max(a,Math.round(h*1.122/w));for(let k=a;k<=b;k++)s+=10**(vbins[k]/10);return 10*Math.log10(s+1e-12)})}
 $('vopen').onclick=()=>{const s=$('vbox').hidden;$('vbox').hidden=!s;$('vbox').style.display=s?'':'none';$('vopen').textContent=s?'Esconder código':'Mostrar código do celular de fora';if(s&&id){const q=qrcode(0,'M');q.addData(link().replace('mic.html','fora.html'));q.make();$('vqr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}};
 function guard(c){c.on('open',()=>{if(locked){c.close();return}if(gd)gd.close();gd=c;det=new Leak.Detector();ctlv=new Leak.Control();vlast=0;$('vlab').hidden=false;$('vbox').hidden=true;$('vbox').style.display='none';$('vopen').textContent='Trocar o celular de fora'});
- c.on('data',d=>{if(gd!==c||!d||!Array.isArray(d.r)||d.r.length!==31||!ac)return;const has=cur&&(!cur.yt||tab);det.push(has?levels():null,d.r.map(x=>Math.max(-120,Math.min(20,+x||-120))),!!playing());
+ c.on('data',d=>{if(d&&d.k==='ping')return c.send({k:'pong',a:d.a,b:performance.now()});if(d&&d.n&1)return;if(gd!==c||!d||!Array.isArray(d.r)||d.r.length!==31||!ac)return;const has=cur&&(!cur.yt||tab);det.push(has?levels():null,d.r.map(x=>Math.max(-120,Math.min(20,+x||-120))),!!playing());
   const n=performance.now();if(n-vlast<2000)return;vlast=n;const o=det.step();vdb=ctlv.step(o,+$('vlim').value);apply();
   const v=vdb<-.4?' Volume '+Math.round(-vdb)+' dB mais baixo.':'';$('vst').textContent=o.how==='base'?'Pause a música por 5 segundos para eu ouvir o silêncio de fora.':!o.ready?(playing()?'Ouvindo lá fora.':'Pronto. Toque uma música.'):o.leak>[.12,.3,.55][+$('vlim').value]?'A música está passando. Abaixando.'+v:vdb<-.4?'Lá fora está quieto.'+v:'Lá fora está quieto.';c.send({leak:o.leak,db:vdb})});
  c.on('close',()=>{if(gd===c){gd=null;$('vst').textContent='O celular de fora saiu. Mantive o volume atual.'}})}
