@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AutoEQ, som melhor na caixinha</title><meta name="description" content="Mede sua caixa de som com o microfone e corrige o som. Para Android, Windows, iPhone, iPad e Mac."><meta property="og:title" content="AutoEQ, som melhor na caixinha"><meta property="og:image" content="thumb.jpg"><link rel="icon" href="icone.png"><link rel="apple-touch-icon" href="icone.png">
+<style>
+@font-face{font-family:Inter;src:url(fontes/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900;font-display:swap}@font-face{font-family:Sora;src:url(fontes/sora-latin-wght-normal.woff2) format('woff2');font-weight:100 800;font-display:swap}
+:root{color-scheme:dark;--mint:#60e7b9;--ink:#07251b;--bg:#0e131a;--card:#171e28;--text:#eef5fa;--soft:#a9b8ca;--blue:#8eaeff}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.02em}h1{font-size:clamp(36px,5.4vw,60px);font-weight:800}h2{font-size:clamp(28px,3.6vw,42px);font-weight:800}h3{font-size:21px}
+p{margin:0;max-width:62ch}img{display:block;max-width:100%;height:auto}a{color:inherit}
+.band{padding:clamp(48px,7vw,96px) max(5vw,18px)}.in{max-width:1160px;margin:auto}
+.mint{background:var(--mint);color:var(--ink)}.soft{color:var(--soft)}
+.ph{border:9px solid #05080c;border-radius:38px;overflow:hidden;background:#0e131a}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<style>
+.top{padding-top:0;padding-bottom:0;overflow:hidden}nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;padding:18px 0}nav b{font:800 22px Sora,sans-serif;display:flex;align-items:center;gap:10px;margin-right:auto}nav a{font-weight:600;text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:5vw;align-items:center}.hero>div:first-child{padding:32px 0 64px;display:grid;gap:22px}.hero p{font-size:19px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:14px;background:var(--ink);color:#fff;font-weight:600;text-decoration:none}
+.pair{position:relative;height:clamp(420px,46vw,560px)}.pair .ph{position:absolute;width:min(290px,64%);top:20px;box-shadow:0 24px 50px #04251a66}.pair .ph:first-child{left:0;top:90px;transform:rotate(-6deg)}.pair .ph:last-child{right:0;transform:rotate(4deg)}
+@media(max-width:760px){.hero{grid-template-columns:1fr;gap:0}.hero>div:first-child{padding-bottom:12px}.pair{width:min(400px,100%);margin:auto}}
+</style>
+<header class="band mint top"><div class="in"><nav aria-label="Principal"><b><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3" aria-hidden="true"><path d="M3 13v6m6-12v18m7-22v26m7-20v14m6-11v8"/></svg>AutoEQ</b><a href="#baixar">Baixar</a><a href="#como">Como funciona</a><a href="#audiometria">Audiometria</a><a href="#versoes">Versões</a><a href="#perguntas">Perguntas</a><a href="#privacidade">Privacidade</a></nav>
+<div class="hero"><div><h1>Sua caixinha pode soar melhor</h1><p>O AutoEQ mede a caixa com o microfone do celular e corrige o som. Você toca em um botão e segue os desenhos.</p><div class="cta"><a class="btn" id="get" href="#baixar">Baixar grátis</a><span id="getnote">Versão de teste para Android, Windows e Apple.</span></div></div>
+<div class="pair"><div class="ph"><img src="l2-espectro.jpg" width="640" height="1138" alt="AutoEQ Live com o gráfico da música e do microfone"></div><div class="ph"><img src="f5-ligado.jpg" width="640" height="1138" alt="AutoEQ Fácil ligado, com um botão grande"></div></div></div></div></header>
+
+<style>
+#baixar .in{display:grid;gap:40px}.dls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.dl{background:var(--card);border-radius:24px;padding:28px;display:grid;gap:10px;grid-template-rows:auto auto 1fr auto}.dl .so{color:var(--soft);font-size:15px}.btn.g{background:var(--mint);color:var(--ink);justify-content:center;margin-top:8px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.how ol{margin:12px 0 0;padding-left:22px}.how li{margin:8px 0}.sha{overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace}#getnote a{white-space:nowrap}
+@media(max-width:860px){.dls,.how{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="baixar"><div class="in"><h2>Baixar o AutoEQ</h2><div class="dls"><div class="dl"><h3>AutoEQ Fácil</h3><p>Um botão. Para quem não quer configurar nada.</p><p class="so">Android 9 ou mais novo. Versão 1.3, 77 KB.</p><a class="btn g" href="baixar/AutoEQ-Facil.apk" download="AutoEQ-Facil.apk">Baixar para Android</a></div><div class="dl"><h3>AutoEQ Live</h3><p>Gráfico ao vivo e todos os ajustes.</p><p class="so">Android 9 ou mais novo. Versão 2.4, 89 KB.</p><a class="btn g" href="baixar/AutoEQ-Live.apk" download="AutoEQ-Live.apk">Baixar para Android</a></div><div class="dl"><h3>AutoEQ Live Studio</h3><p>Para a caixa ligada ao computador.</p><p class="so">Windows de 64 bits, com microfone. Versão 0.19, 55 MB.</p><a class="btn g" href="baixar/Instalar-AutoEQ-Live.exe" download="Instalar-AutoEQ-Live.exe">Baixar para Windows</a></div><div class="dl"><h3>AutoEQ Web</h3><p>Para iPhone, iPad e Mac. Abre no navegador, sem instalar.</p><p class="so">Corrige as músicas que você abrir nele. A Apple não permite mudar o som de outros apps, como o Spotify.</p><a class="btn g" href="apple/">Abrir no iPhone, iPad ou Mac</a></div></div>
+<div class="how"><div><h3>No Android</h3><ol><li>Abra este site no celular e toque em baixar.</li><li>Abra o arquivo baixado.</li><li>Se o Android pedir, permita instalar apps deste navegador. Depois, você pode desligar essa permissão.</li><li>Use só um dos dois apps por vez.</li></ol></div>
+<div><h3>No Windows</h3><ol><li>Baixe e abra o instalador.</li><li>O Windows pode avisar que não reconhece o app, porque ele ainda não tem certificado. Continue só se você baixou deste site.</li><li>Aceite o componente de áudio gratuito, de terceiros, e marque a saída da sua caixa.</li><li>Reinicie o computador.</li></ol></div>
+<div><h3>No iPhone, iPad ou Mac</h3><ol><li>Abra o AutoEQ Web no Safari.</li><li>No iPhone, toque em Compartilhar e em Adicionar à Tela de Início, para abrir como um app.</li><li>Toque em Ligar e calibre a caixa.</li><li>Escolha músicas salvas em Arquivos. As do Apple Music são protegidas e não abrem.</li></ol></div></div>
+<details><summary>Conferir os arquivos baixados</summary><p>Compare o código SHA-256 de cada arquivo:</p><p class="sha">AutoEQ-Facil.apk<br>d489a2849c8cad175066f2193dabfed44ebc1339cf8b0956cafd37d5eca9dd45</p><p class="sha">AutoEQ-Live.apk<br>445b91f64fb5dd57d35a047a323d794a6b382a34111e6ba1472eb4034c516c2d</p><p class="sha">Instalar-AutoEQ-Live.exe<br>559a0af095c46168a3bbd6eae4049b8fec1ac1f1b3b653ca85bfddd73cd4c5b6</p></details></div></section>
+
+<style>
+#como .in{display:grid;gap:40px}.demo{background:var(--card);border-radius:24px;padding:clamp(18px,3vw,36px);display:grid;gap:18px}.demo svg{width:100%;height:clamp(200px,28vw,320px);display:block}
+.demo .bar{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}.demo button{min-height:52px;padding:0 24px;border:0;border-radius:14px;font:600 17px Inter,sans-serif;background:var(--mint);color:var(--ink);cursor:pointer}.demo button[aria-pressed=false]{background:#2b3644;color:var(--text)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;list-style:none;margin:0;padding:0}.steps li{display:grid;gap:8px;align-content:start;border-top:3px solid var(--mint);padding-top:16px}@media(max-width:760px){.steps{grid-template-columns:1fr}}
+</style>
+<section class="band" id="como"><div class="in"><h2>O que sobra desce. O que falta sobe.</h2>
+<div class="demo"><svg id="graf" role="img" aria-label="Curva de uma caixa antes e depois da correção"></svg><div class="bar"><button id="eq" aria-pressed="true">Correção ligada</button><p class="soft" id="leg" role="status">O som fica perto da linha reta, mais equilibrado.</p></div><p class="soft" style="font-size:15px">Desenho ilustrativo. O resultado depende da caixa, da sala e do celular.</p></div>
+<ol class="steps"><li><h3>Conecte a caixa</h3><p class="soft">Bluetooth, cabo P2 ou USB-C.</p></li><li><h3>Siga os desenhos</h3><p class="soft">Fique a 1 metro e faça silêncio. A medição leva uns dois minutos.</p></li><li><h3>Dê play</h3><p class="soft">A correção vale para seu app de música e continua com a tela apagada. Um botão mostra o som original.</p></li></ol></div></section>
+
+<style>
+#audiometria{background:#8eaeff;color:#0b1633}#audiometria .in{display:grid;gap:clamp(36px,5vw,60px)}#audiometria p,#audiometria li{max-width:58ch}
+.lead{display:grid;gap:16px;font-size:19px}.ord{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);gap:18px;align-items:center}.ord>div{background:#0b1633;color:#eef5fa;border-radius:24px;padding:clamp(20px,3vw,36px);display:grid;gap:12px;align-content:start;height:100%}.ord>div svg{height:120px;width:auto;justify-self:start}.ord .so{color:#c4d3ff}.ord>svg{width:56px;justify-self:center}
+.exm{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:6vw;align-items:center}.exm>div:first-child{display:grid;gap:26px}.exm h3{margin-bottom:8px}.exm ul{margin:0;padding-left:20px}.exm .ph{width:min(320px,100%);justify-self:center}.avi{border-top:2px solid #0b163355;padding-top:22px;font-weight:500}
+@media(max-width:760px){.ord,.exm{grid-template-columns:1fr}.ord>svg{transform:rotate(90deg)}}
+</style>
+<section class="band" id="audiometria"><div class="in">
+<div class="lead"><h2>Primeiro a caixa, depois o seu ouvido</h2><p>Cada caixa tem um som, e cada pessoa ouve de um jeito. A calibração cuida da caixa. A audiometria ajusta o som para você.</p></div>
+<div class="ord"><div><svg viewBox="0 0 170 120" fill="none" stroke="#60e7b9" stroke-width="6" stroke-linecap="round" aria-hidden="true"><rect x="5" y="15" width="110" height="90" rx="20"/><circle cx="38" cy="60" r="18"/><circle cx="82" cy="60" r="18"/><path d="M132 42q12 18 0 36M150 30q20 30 0 60"/></svg><h3>1. Calibre a caixa</h3><p class="so">O microfone mede o que a caixa e a sala mudam no som. O app corrige isso e o equipamento fica mais equilibrado.</p></div>
+<svg viewBox="0 0 56 40" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h46M36 6l14 14-14 14"/></svg>
+<div><svg viewBox="0 0 110 120" fill="none" stroke="#60e7b9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 48a34 34 0 0 1 68 0c0 26-24 28-26 48-1 12-10 18-20 16-7-1-12-6-14-12"/><path d="M36 50a18 18 0 0 1 36 0c0 12-12 12-14 24"/></svg><h3>2. Faça a audiometria</h3><p class="so">O teste mostra quais sons você ouve com mais dificuldade. O app reforça essas partes de leve, em até 3 dB.</p></div></div>
+<div class="exm"><div>
+<div><h3>Por que nesta ordem?</h3><p>Se a caixa esconde os agudos, parece que é você que não ouve bem. Com a caixa já corrigida, o ajuste pessoal parte de um som mais equilibrado. O teste feito pela caixa só abre depois da calibração.</p></div>
+<div><h3>Dois jeitos de fazer</h3><ul><li><b>Teste no app:</b> leva de 3 a 6 minutos, em silêncio. Você toca em “Ouvi” quando escuta os bipes. Com fone, testa uma orelha por vez. Com a caixa calibrada, testa as duas juntas.</li><li><b>Exame que você já tem:</b> copie os números da via aérea. Bastam três frequências. Se o exame tiver via óssea, você também pode incluir.</li></ul></div>
+<div><h3>Você controla o resultado</h3><p>Aumente ou diminua a Influência até gostar do som. O ajuste vale para quem fez o teste. Se outra pessoa for ouvir, desligue “Usar audiometria”.</p></div></div>
+<div class="ph"><img src="f7-audiometria.jpg" width="640" height="735" loading="lazy" alt="Tela de audiometria, com teste no app, exame digitado e controle de influência"></div></div>
+<p class="avi">A audiometria é opcional e serve para ajustar a música. O teste do app é uma estimativa. Não dá diagnóstico nem substitui exame ou aparelho auditivo. Se você percebe dificuldade para ouvir, procure um médico ou fonoaudiólogo.</p>
+</div></section>
+
+<style>
+.ver{display:grid;gap:clamp(48px,7vw,88px)}.v{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:6vw;align-items:center}.v>div:first-child{display:grid;gap:14px}.v ul{margin:0;padding-left:20px}.v li{margin:6px 0}.duo{display:flex;gap:16px;justify-content:center}.duo .ph{width:min(250px,48%);border-width:7px;border-radius:30px}@media(max-width:760px){.v{grid-template-columns:1fr;gap:28px}}
+.pc{border-top:2px solid #07251b55;padding-top:32px;display:grid;gap:12px}
+</style>
+<section class="band mint" id="versoes"><div class="in ver">
+<div class="v"><div><h2>AutoEQ Fácil</h2><p>Para quem não quer configurar nada.</p><ul><li>Um botão para ligar e desligar</li><li>Calibração com desenhos</li><li>Teste na sua música, para confirmar que a correção chegou</li><li>Ajuste durante a música</li></ul></div><div class="duo"><div class="ph"><img src="f3-posicao.jpg" width="640" height="1138" loading="lazy" alt="Passo que mostra onde ficar durante a calibração"></div><div class="ph"><img src="f6-bypass.jpg" width="640" height="1138" loading="lazy" alt="Tela com o som original, sem correção"></div></div></div>
+<div class="v"><div><h2>AutoEQ Live</h2><p>Para quem quer ver e ajustar tudo.</p><ul><li>Espectro ao vivo da música e do microfone</li><li>Curvas alvo, brilho e graves dinâmicos</li><li>EQ de 31 bandas e filtros paramétricos</li><li>Ajuste pelo seu ouvido, sem saber qual versão está tocando</li></ul></div><div class="duo"><div class="ph"><img src="l4-som.jpg" width="640" height="1138" loading="lazy" alt="Aba Som do AutoEQ Live"></div><div class="ph"><img src="l6-eq.jpg" width="640" height="1138" loading="lazy" alt="Equalizador de 31 bandas"></div></div></div>
+<div class="pc"><h2>No computador</h2><p>O AutoEQ Live Studio corrige a caixa ligada ao Windows de 64 bits. Você precisa de um microfone. O instalador adiciona um componente de áudio gratuito, de terceiros, e pede para reiniciar o computador.</p></div>
+<p style="font-size:15px">As telas usam dados de exemplo.</p></div></section>
+
+<style>details{border-bottom:1px solid #2b3644}summary{cursor:pointer;font:700 19px/1.35 Sora,sans-serif;padding:20px 0;min-height:44px}details p{padding:0 0 22px;color:var(--soft)}#perguntas .in{display:grid;gap:20px}</style>
+<section class="band" id="perguntas"><div class="in"><h2>Perguntas</h2><div>
+<details open><summary>Funciona em qualquer celular?</summary><p>Precisa de Android 9 ou mais novo. Alguns celulares não deixam um app equalizar todos os outros. O AutoEQ faz um teste e avisa quando isso acontece.</p></details>
+<details><summary>Funciona no iPhone?</summary><p>Funciona pelo navegador, com as músicas que você abrir nele. A Apple não deixa um app mudar o som de outros, então ele não corrige Spotify, YouTube ou Apple Music no iPhone.</p></details>
+<details><summary>Ele aumenta o volume?</summary><p>Não. Ele muda o equilíbrio entre graves, voz e agudos. O botão de comparação deixa os dois sons em volume parecido, para você julgar o som e não a altura.</p></details>
+<details><summary>Preciso calibrar toda vez?</summary><p>Não. O app lembra cada caixa. Calibre de novo se mudar a caixa de lugar.</p></details>
+<details><summary>Preciso fazer a audiometria?</summary><p>Não. A calibração já funciona sozinha. Se quiser um ajuste para o seu ouvido, calibre a caixa primeiro e faça a audiometria depois.</p></details>
+<details><summary>O microfone fica ligado o tempo todo?</summary><p>Só na calibração e no ajuste durante a música. Se você permitir o ajuste com a tela apagada, um aviso fixo mostra isso e tem um botão para parar.</p></details></div></div></section>
+
+<style>#privacidade{background:#f3f7f5;color:#10201a}#privacidade .in{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:28px 6vw}#privacidade h3{margin:22px 0 6px}#privacidade h3:first-child{margin-top:0}@media(max-width:760px){#privacidade .in{grid-template-columns:1fr}}footer{padding:28px max(5vw,18px);color:var(--soft)}</style>
+<section class="band" id="privacidade"><div class="in"><div><h2>Política de privacidade</h2><p style="margin-top:14px">Vale para os apps Android AutoEQ Live (br.autoeq.live) e AutoEQ Fácil (br.autoeq.facil), e para o AutoEQ Web.</p><p style="margin-top:14px">Atualizada em 25 de dezembro de 2026.</p></div><div>
+<h3>Resumo</h3><p>Os apps não coletam nem compartilham dados pessoais. Não há conta, anúncio nem rastreamento.</p>
+<h3>Microfone</h3><p>O microfone mede a caixa de som e acompanha a música. O áudio é processado na memória do celular. Não é gravado nem enviado. O uso com a tela apagada só começa se você permitir e pode ser parado no aviso das notificações.</p>
+<h3>Audiometria e teste de audição</h3><p>Os valores que você digita e o resultado do teste ficam só no seu celular. Você pode apagá-los no app, em Limpar. Se salvar um arquivo CSV, quem tiver o arquivo consegue ler os valores.</p>
+<h3>Outros dados no celular</h3><p>As calibrações, os nomes que você dá às caixas e suas preferências também ficam no celular. Para apagar tudo, desinstale o app ou limpe os dados dele. No AutoEQ Web, limpe os dados deste site no navegador. As músicas que você abre nele não saem do aparelho.</p>
+<h3>Diagnóstico</h3><p>O botão Copiar diagnóstico copia o modelo do celular, a versão do Android e o estado do EQ. Nada é enviado, a menos que você mesmo envie.</p>
+<h3>Permissões</h3><p>Microfone, para medir. Notificações e serviço em primeiro plano, para manter a correção com a tela apagada. Ajustes de áudio, para aplicar o equalizador.</p>
+<h3>Links externos</h3><p>O botão de karaokê do AutoEQ Live abre um site no seu navegador. Esse site segue a política dele.</p>
+<h3>Contato</h3><p id="contato">O e-mail de contato será publicado aqui antes do lançamento.</p></div></div></section>
+<footer><div class="in">AutoEQ. Android, Google Play, Windows, iPhone, iPad e Mac são marcas de seus respectivos donos.</div></footer>
+<script>
+{const u=navigator.userAgent,apple=/iPhone|iPad|Macintosh/i.test(u),b=document.getElementById('get'),n=document.getElementById('getnote'),put=(h,t,x)=>{b.href=h;if(h.startsWith('baixar/'))b.download=h.slice(7);b.textContent=t;n.innerHTML=x+' <a href="#baixar">Ver todas as versões</a>'};
+if(/Android/i.test(u))put('baixar/AutoEQ-Facil.apk','Baixar para Android','AutoEQ Fácil, versão de teste.');
+else if(/Windows/i.test(u))put('baixar/Instalar-AutoEQ-Live.exe','Baixar para Windows','Versão de teste, 55 MB.');
+else if(apple)put('apple/','Abrir no navegador','Para iPhone, iPad e Mac.')}
+{const g=document.getElementById('graf'),b=document.getElementById('eq'),l=document.getElementById('leg');let on=true;
+const bump=(x,c,w)=>Math.exp(-(((x-c)/w)**2)),bad=x=>.8*bump(x,.24,.1)-.6*bump(x,.62,.09)-.75*bump(x,0,.06)-.6*bump(x,1,.09)+.05*Math.sin(x*38);
+const draw=()=>{const w=g.clientWidth,h=g.clientHeight,m=h/2-14;g.setAttribute('viewBox',`0 0 ${w} ${h}`);
+const d=f=>'M'+Array.from({length:101},(_,i)=>(i/100*w).toFixed(1)+' '+(m-f(i/100)*h*.4).toFixed(1)).join('L');
+g.innerHTML=`<path d="M0 ${m}H${w}" stroke="#506075" stroke-width="2" stroke-dasharray="3 9"/><path d="${d(bad)}" fill="none" stroke="#8eaeff" stroke-width="3" opacity="${on?.4:1}"/>${on?`<path d="${d(x=>bad(x)*.25)}" fill="none" stroke="#60e7b9" stroke-width="5"/>`:''}<g fill="#a9b8ca" font-size="15" font-family="Inter,sans-serif"><text y="${h-6}">graves</text><text x="${w/2}" y="${h-6}" text-anchor="middle">voz</text><text x="${w}" y="${h-6}" text-anchor="end">agudos</text></g>`};
+b.onclick=()=>{on=!on;b.setAttribute('aria-pressed',on);b.textContent=on?'Correção ligada':'Correção desligada';l.textContent=on?'O som fica perto da linha reta, mais equilibrado.':'A caixa exagera nos graves e esconde parte da voz.';draw()};
+const ro=new ResizeObserver(draw);ro.observe(g)}
+</script></body></html>
