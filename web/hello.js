@@ -25,18 +25,20 @@
  const see=document.createElement('button');see.id='seefix';see.textContent='Ver a correção sugerida';see.style.cssText='width:100%;min-height:52px;margin:0 0 10px';see.onclick=()=>helloFix();
  // Knobs: arraste para cima ou para baixo, setas no teclado, dois toques zeram.
  const kfmt=v=>v?(v>0?'+':'−')+Math.abs(v).toFixed(1).replace('.',','):'0',kget=()=>dev().post5||[0,0,0,0,0];
- const kset=(i,v)=>{v=C.lim(Math.round(v*2)/2,-6,6);if(kget()[i]===v)return;edit(d=>{const k=[...(d.post5||[0,0,0,0,0])];k[i]=v;if(k.some(x=>x))d.post5=k;else delete d.post5})};
+ const kset=(i,v)=>{v=C.lim(Math.round(v*2)/2,-12,12);if(kget()[i]===v)return;edit(d=>{const k=[...(d.post5||[0,0,0,0,0])];k[i]=v;if(k.some(x=>x))d.post5=k;else delete d.post5});
+  // Com a correção desligada, girar um knob liga. Antes, girava sem efeito e sem aviso.
+  if(v&&!S.on)($('power')||$('on')).click()};
  const kpt=(r,a)=>{a=(a-90)*Math.PI/180;return [(30+r*Math.cos(a)).toFixed(1),(30+r*Math.sin(a)).toFixed(1)]},karc=(a,b,c)=>Math.abs(b-a)<1?'':`<path d="M${kpt(26,a)}A26 26 0 ${Math.abs(b-a)>180?1:0} ${b>a?1:0} ${kpt(26,b)}" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
  window.drawKnobs=()=>{const box=$('knobs');if(!box)return;const k=kget(),key=k.join();
-  if(!box.children.length){box.innerHTML=C.KNOBS.map((n,i)=>`<div class="knob" role="slider" tabindex="0" data-i="${i}" aria-label="${n}" aria-valuemin="-6" aria-valuemax="6"><svg viewBox="0 0 60 60" aria-hidden="true"></svg><span>${n}</span><output></output></div>`).join('');
+  if(!box.children.length){box.innerHTML=C.KNOBS.map((n,i)=>`<div class="knob" role="slider" tabindex="0" data-i="${i}" aria-label="${n}" aria-valuemin="-12" aria-valuemax="12"><svg viewBox="0 0 60 60" aria-hidden="true"></svg><span>${n}</span><output></output></div>`).join('');
    let g=null,last=[0,-1];
    for(const e of box.children){const i=+e.dataset.i;
     e.onpointerdown=p=>{p.preventDefault();e.focus({preventScroll:true});const t=performance.now();if(last[1]===i&&t-last[0]<350){last=[0,-1];g=null;return kset(i,0)}last=[t,i];g={y:p.clientY,v:kget()[i]};e.setPointerCapture(p.pointerId)};
-    e.onpointermove=p=>{if(!g||!e.hasPointerCapture(p.pointerId))return;if(Math.abs(p.clientY-g.y)>4)last=[0,-1];kset(i,g.v+(g.y-p.clientY)/12)};e.onpointerup=e.onpointercancel=()=>{g=null};
+    e.onpointermove=p=>{if(!g||!e.hasPointerCapture(p.pointerId))return;if(Math.abs(p.clientY-g.y)>4)last=[0,-1];kset(i,g.v+(g.y-p.clientY)/7)};e.onpointerup=e.onpointercancel=()=>{g=null};
     e.onkeydown=p=>{const d={ArrowUp:.5,ArrowRight:.5,ArrowDown:-.5,ArrowLeft:-.5,PageUp:1,PageDown:-1}[p.key];if(d){p.preventDefault();kset(i,kget()[i]+d)}else if(p.key==='Home'||p.key==='Delete'){p.preventDefault();kset(i,0)}}}
    $('kzero').onclick=()=>edit(d=>{delete d.post5})}
   $('kzero').style.visibility=k.some(x=>x)?'visible':'hidden';if(box.dataset.k===key)return;box.dataset.k=key;
-  [...box.children].forEach((e,i)=>{const v=k[i],a=135*v/6,[x1,y1]=kpt(18,a),[x2,y2]=kpt(11,a);e.firstChild.innerHTML=karc(-135,135,'#2b3644')+karc(0,a,v>0?'#60e7b9':'#8eaeff')+`<circle cx="30" cy="30" r="20" fill="#222c39" stroke="#3a4858" stroke-width="1.5"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#eef5fa" stroke-width="3" stroke-linecap="round"/>`;e.lastChild.textContent=kfmt(v);e.setAttribute('aria-valuenow',v);e.setAttribute('aria-valuetext',kfmt(v)+' dB')})};
+  [...box.children].forEach((e,i)=>{const v=k[i],a=135*v/12,[x1,y1]=kpt(18,a),[x2,y2]=kpt(11,a);e.firstChild.innerHTML=karc(-135,135,'#2b3644')+karc(0,a,v>0?'#60e7b9':'#8eaeff')+`<circle cx="30" cy="30" r="20" fill="#222c39" stroke="#3a4858" stroke-width="1.5"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#eef5fa" stroke-width="3" stroke-linecap="round"/>`;e.lastChild.textContent=kfmt(v);e.setAttribute('aria-valuenow',v);e.setAttribute('aria-valuetext',kfmt(v)+' dB')})};
  window.helloBack=()=>{if(!box.classList.contains('on'))return false;close();return true};
  // cal: esta caixa já foi calibrada. ear: audiometria ligada.
  window.helloCards=(cal,ear,miss=[])=>{window.helloCal=cal;see.style.display=cal||ear?'':'none';if(!see.parentNode&&$('why'))$('why').after(see);const a=$('auto')||$('again'),b=$('openexam');

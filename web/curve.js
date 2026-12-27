@@ -113,7 +113,7 @@ const Curve=(()=>{
  // Cinco knobs depois da correção. Mesmas formas do Windows (PostEq.cs).
  const KNOBS=['Low','Low-mid','Mid','High-mid','High'];
  const knob=(i,f)=>i===0?1/(1+(f/140)**3):i===4?1/(1+(7000/f)**3):Math.exp(-((Math.log2(f/[0,300,1000,3500][i])/.8)**2));
- const post=(k,f)=>k?k.reduce((s,g,i)=>s+(g?lim(g,-6,6)*knob(i,f):0),0):0;
+ const post=(k,f)=>k?k.reduce((s,g,i)=>s+(g?lim(g,-12,12)*knob(i,f):0),0):0;
  const taste=(t,h)=>t?(t.b||0)/(1+(h/150)**3)+(t.t||0)*ease(Math.log2(h/2000)/2.2):0;
  const low=(b,h,e)=>b?b/(1+(h/130)**4)*ease(1+Math.log2(h/(e||50))/.4):0;
  const fromEdge=d=>d.measured?FINE[edge(d.measured)]:50;
