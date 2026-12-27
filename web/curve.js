@@ -88,19 +88,26 @@ const Curve=(()=>{
   return e;
  }
  // ---- EQ gráfico e paramétrico. O formato do preset é o mesmo do PC ----
+ const COUNTS=[5,7,11,16,21,31,61,121];
  const TYPES={PK:'Pico',LSC:'Prateleira grave',HSC:'Prateleira aguda',HPQ:'Passa-altas',LPQ:'Passa-baixas',BP:'Passa-faixa',NO:'Rejeita-faixa'};
- const newFx=()=>({Version:1,Bands:HZ.map(()=>0),Preamp:0,Mix:0,Decay:.8,Delay:15,Damping:50,AutoMargin:true,Filters:[]});
+ const newFx=()=>({Version:1,Bands:HZ.map(()=>0),Preamp:0,Mix:0,Decay:.8,Delay:15,Damping:50,AutoMargin:true,Spread:50,Filters:[]});
  function checkFx(p){
   const ok=(v,a,b)=>typeof v==='number'&&v>=a&&v<=b;
-  if(!p||p.Version!==1||!Array.isArray(p.Bands)||p.Bands.length!==31||!p.Bands.every(b=>ok(b,-18,18))||!Array.isArray(p.Filters)||p.Filters.length>64||!ok(p.Preamp,-24,12)||!ok(p.Mix,0,100)||!ok(p.Decay,.15,3)||!ok(p.Delay,0,100)||!ok(p.Damping,0,100))throw Error('Preset de efeitos inválido.');
+  if(!p||p.Version!==1||!Array.isArray(p.Bands)||!COUNTS.includes(p.Bands.length)||!p.Bands.every(b=>ok(b,-18,18))||!Array.isArray(p.Filters)||p.Filters.length>64||!ok(p.Preamp,-24,12)||!ok(p.Mix,0,100)||!ok(p.Decay,.15,3)||!ok(p.Delay,0,100)||!ok(p.Damping,0,100))throw Error('Preset de efeitos inválido.');
   const skipped=p.Filters.filter(f=>f.Type==='AP').length;
   const Filters=p.Filters.filter(f=>f.Type!=='AP').map(f=>{if(!TYPES[f.Type]||!['all','L','R'].includes(f.Channel)||!ok(f.Hz,20,20000)||!ok(f.Gain,-18,18)||!ok(f.Q,.1,20))throw Error('Canal ou filtro inválido.');return {Enabled:!!f.Enabled,Type:f.Type,Channel:f.Channel,Hz:f.Hz,Gain:f.Gain,Q:f.Q}});
-  return {fx:{Version:1,Bands:[...p.Bands],Preamp:p.Preamp,Mix:p.Mix,Decay:p.Decay,Delay:p.Delay,Damping:p.Damping,AutoMargin:!!p.AutoMargin,Filters},skipped};
+  return {fx:{Version:1,Bands:[...p.Bands],Preamp:p.Preamp,Mix:p.Mix,Decay:p.Decay,Delay:p.Delay,Damping:p.Damping,AutoMargin:!!p.AutoMargin,Spread:ok(p.Spread,0,99)?p.Spread:50,Filters},skipped};
  }
+ // Quantidades de bandas: todas caem em pontos que já existem na curva de 121.
+ const NODES={},nodes=n=>NODES[n]=NODES[n]||(n===31?HZ:FINE.filter((_,i)=>i%(120/(n-1))===0));
+ const rebands=(b,n)=>nodes(n).map(h=>Math.round(10*interp(nodes(b.length),b,h))/10);
+ /** Muda a banda k para v. As vizinhas acompanham: a do lado recebe p% da mudança, as seguintes cada vez menos. */
+ const pull=(b,k,v,p)=>{v=lim(v,-18,18);const q=lim(p||0,0,99)/100,d=v-b[k];return b.map((x,i)=>i===k?v:q?Math.round(100*lim(x+d*q**((i-k)**2),-18,18))/100:x)};
+ const calm=b=>b.map((x,i)=>Math.round(100*((b[i-1]??x)+2*x+(b[i+1]??x))/4)/100);
  function effect(fx,ch){
   if(!fx)return FINE.map(()=>0);
   const fs=fx.Filters.filter(f=>f.Enabled&&(f.Channel==='all'||f.Channel===ch)).map(f=>({t:f.Type,f:f.Hz,g:f.Gain,q:f.Q}));
-  return FINE.map(h=>interp(HZ,fx.Bands,h)+fs.reduce((s,x)=>s+Math.max(-60,gain(x,h)),0));
+  return FINE.map(h=>interp(nodes(fx.Bands.length),fx.Bands,h)+fs.reduce((s,x)=>s+Math.max(-60,gain(x,h)),0));
  }
  // Gosto pessoal (ajuste pelo ouvido) e graves dinâmicos, que não passam do alcance da caixa.
  const taste=(t,h)=>t?(t.b||0)/(1+(h/150)**3)+(t.t||0)*ease(Math.log2(h/2000)/2.2):0;
@@ -336,6 +343,6 @@ const Curve=(()=>{
    return '';
   }
  }
- return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,apo,median,lim,Live,listenOld,oldCurve};
+ return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,pull,calm,COUNTS,nodes,rebands,apo,median,lim,Live,listenOld,oldCurve};
 })();
 if(typeof module!=='undefined')module.exports=Curve;
