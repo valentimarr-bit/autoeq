@@ -181,23 +181,40 @@ const Curve=(()=>{
  const loudness=(drop,eg)=>FINE.map((f,b)=>{drop=lim(drop||0,0,30);if(drop<1||f<(eg||50)*.8)return 0;const i=b>>2;return Math.min(8,(SLOPE[i]+(SLOPE[Math.min(30,i+1)]-SLOPE[i])*(b%4)/4)*drop*.7)});
  // Teste de audição: desce 10 dB quando ouve, sobe 5 quando não ouve, e confirma na subida.
  class Hear{
-  constructor(list){this.list=list;this.i=0;this.out={};this.next()}
-  next(){this.level=-45;this.up=false;this.hits={};this.n=0;this.done=this.i>=this.list.length}
+  constructor(list){this.list=list;this.i=0;this.out={};this.asked=0;this.start=-45;this.next()}
+  next(){this.level=this.start;this.up=this.met=false;this.hits={};this.n=0;this.done=this.i>=this.list.length}
   get hz(){return this.list[this.i]}
   answer(yes){
-   if(this.done)return;this.n++;let end=null;
-   if(yes){const l=this.level;if(this.up||this.n===1&&l<=-95){this.hits[l]=(this.hits[l]||0)+1;if(this.hits[l]>=2)end=l}if(end===null&&l<=-95)end=-95;if(end===null){this.level=Math.max(-95,l-10);this.up=false}}
-   else if(this.level>=-15)end=undefined;else{this.level=Math.min(-15,this.level+5);this.up=true}
+   if(this.done)return;this.n++;this.asked++;let end=null;
+   if(yes){this.met=true;const l=this.level;if(this.up||this.n===1&&l<=-95){this.hits[l]=(this.hits[l]||0)+1;if(this.hits[l]>=2)end=l}if(end===null&&l<=-95)end=-95;if(end===null){this.level=Math.max(-95,l-10);this.up=false}}
+   else if(this.level>=-15)end=undefined;else{this.level=Math.min(-15,this.level+(this.met?5:10));this.up=true}
    if(end===null&&this.n>=16)end=this.level;
-   if(end!==null){this.out[this.hz]=end===undefined?null:end;this.i++;this.next()}
+   if(end===null)return;
+   // O segundo 1 kHz confere as respostas. Fica a melhor das duas.
+   const v=end===undefined?null:end,h=this.hz;if(h in this.out){this.first=this.out[h];this.again=v;if(this.first===null||v!==null&&v<this.first)this.out[h]=v}else this.out[h]=v;
+   if(v!==null)this.start=lim(v+15,-60,-30);
+   this.i++;this.next();
   }
  }
+ const QUICK=[1000,2000,3000,4000,6000,8000,500,250],FULL=[1000,1500,2000,3000,4000,6000,8000,1000,750,500,250,125];
+ // Partes da música que o microfone não captou bem. Elas ficam sem correção.
+ const missed=m=>!m||!m.ok?[]:[['os graves',120,250],['a voz',251,4000],['os agudos',4001,16000]].filter(([,a,b])=>{const k=FINE.map((f,i)=>f>=a&&f<=b?i:-1).filter(i=>i>=0);return k.filter(i=>m.ok[i]).length<k.length*.7}).map(z=>z[0]);
+ const listed=r=>r.length<2?r.join(''):r.slice(0,-1).join(', ')+' e '+r[r.length-1];
+ // O que a caixa consegue tocar. Falha na medição usa o ponto mais próximo, até 1/3 de oitava.
+ function playable(m){
+  const db=[...m.db],mid=median(m.db.filter((_,i)=>m.ok[i])),plays=EARS.map(h=>{
+   const c=FINE.reduce((b,f,i)=>Math.abs(f-h)<Math.abs(FINE[b]-h)?i:b,0);
+   for(let d=0;d<=4;d++)for(const k of [c-d,c+d])if(m.ok[k]){for(let q=Math.max(0,c-1);q<=Math.min(120,c+1);q++)if(!m.ok[q])db[q]=m.db[k];return m.db[k]>mid-25}
+   return false});
+  return {db,plays};
+ }
  // Limiares relativos em dB NA aproximado. O melhor ponto vale 5. Não é um exame.
- function estimate(out,measured){
-  const ref={250:18,500:11,1000:5.5,1500:5.5,2000:4.5,3000:2.5,4000:9.5,6000:17,8000:17.5},raw={};
-  for(const [f,v] of Object.entries(out)){if(v===null)continue;const h=+f;raw[h]=measured?v+at(measured.db,h)-interp(HZ.slice(0,29),TF,h):v-ref[h]}
-  const lo=Math.min(...Object.values(raw));
-  return EARS.map(f=>raw[f]===undefined?null:lim(Math.round((raw[f]-lo+5)/5)*5,-10,120));
+ // As duas orelhas usam a mesma referência, para a diferença entre elas aparecer.
+ function estimate(ears,measured){
+  const ref={125:30.5,250:18,500:11,750:6,1000:5.5,1500:5.5,2000:4.5,3000:2.5,4000:9.5,6000:17,8000:17.5};
+  const raw=ears.map(out=>Object.fromEntries(Object.entries(out).filter(([,v])=>v!==null).map(([f,v])=>[f,measured?v+at(measured.db,+f)-interp(HZ.slice(0,29),TF,+f):v-ref[f]])));
+  const lo=Math.min(...raw.flatMap(r=>Object.values(r)));
+  return raw.map(r=>EARS.map(f=>r[f]===undefined?null:lim(Math.round((r[f]-lo+5)/5)*5,-10,120)));
  }
  // Compara a mudança ouvida com a mudança pedida ao Android.
  function verify(before,after,gains){
@@ -343,6 +360,6 @@ const Curve=(()=>{
    return '';
   }
  }
- return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,pull,calm,COUNTS,nodes,rebands,apo,median,lim,Live,listenOld,oldCurve};
+ return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,QUICK,FULL,playable,missed,listed,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,pull,calm,COUNTS,nodes,rebands,apo,median,lim,Live,listenOld,oldCurve};
 })();
 if(typeof module!=='undefined')module.exports=Curve;

@@ -46,7 +46,7 @@ function draw(){
  $('bypass').style.display=on&&cal?'':'none';$('bypass').textContent=bypass?'Voltar ao som melhorado':'Ouvir sem melhoria (bypass)';$('bypass').setAttribute('aria-pressed',bypass);$('bypass').className=bypass?'main':'';
  $('old').style.display=on&&cal?'':'none';$('old').setAttribute('aria-pressed',oldOn());$('old').textContent=oldWait?'Analisando a gravação…':oldOn()?'Modernantigo ligado':'Modernantigo · gravações antigas';
  $('try').style.display='none';$('local').style.display='none';
- window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3);
+ window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3,C.missed(dev().measured));
  const l=S.wired[I.base]||[];$('wired').style.display=I.kind==='wired'&&l.length?'':'none';
  if(I.kind==='wired'&&!$('wnew')){$('wname').innerHTML='<option value="">Caixa deste aparelho</option>'+l.map(n=>`<option>${esc(n)}</option>`).join('');$('wname').value=S.alias[I.base]?S.alias[I.base].name:''}
  if($('exam').classList.contains('on'))drawMore();
@@ -125,34 +125,56 @@ $('amount').oninput=e=>setAll(s=>s.amount=+e.target.value);$('examclear').onclic
 $('examopen').onclick=()=>AE.open('exam');$('examsave').onclick=()=>AE.saveFile('Audiometria.csv',C.examCsv(S.exam||emptyExam()));
 // ---------- Teste de audição ----------
 function openHear(){
- if(mon)AE.monitor(false);const m=dev().measured;G={hear:true,key:I.key};$('guide').classList.add('on');
- show(0,`<h2 style="margin-top:28px">Teste de audição</h2><ul><li>Vá para um lugar bem silencioso.</li><li>Coloque o volume da mídia em 50% e não mexa mais.</li><li>Toque em <b>Ouvi</b> sempre que escutar os três bipes, mesmo muito fracos.</li><li>Leva 3 a 6 minutos. O resultado é uma estimativa, não um exame.</li></ul><p style="margin-top:14px">Como você vai ouvir?</p><div class="foot"><button class="main" id="hp">Fone · uma orelha por vez</button><button id="hs" ${m?'':'disabled'}>Esta caixa · as duas juntas</button>${m?'':'<p class="soft">Para usar a caixa, calibre a caixa antes.</p>'}</div>`);
- const start=ph=>{S.trial={pre:0,g:C.FINE.map(()=>0)};send();G.ac=new AudioContext();G.ph=ph;G.res=[];G.sides=ph?[1,-1]:[0];hearSide()};
- $('hp').onclick=()=>start(true);$('hs').onclick=()=>start(false);
+ if(mon)AE.monitor(false);const m=dev().measured,pl=m&&C.playable(m),miss=pl?C.EARS.filter((h,i)=>!pl.plays[i]):[],weak=m?C.EARS.filter(h=>!m.ok[C.FINE.reduce((b,f,i)=>Math.abs(f-h)<Math.abs(C.FINE[b]-h)?i:b,0)]):[],hz=r=>r.map(h=>h.toLocaleString('pt-BR')).join(', ')+' Hz';G={hear:true,key:I.key,full:hearFull};$('guide').classList.add('on');
+ const opt=(v,t,p)=>`<label class="kind"><input type="radio" name="kind" value="${v}" ${(v==='1')===G.full?'checked':''}><span><b>${t}</b><span class="soft">${p}</span></span></label>`;
+ show(0,`<h2 style="margin-top:28px">Teste de audição</h2><div class="kinds">${opt('1','Completo · 11 frequências','As mesmas do exame do consultório, de 125 a 8.000 Hz, com conferência das respostas. Uns 10 minutos.')}${opt('0','Rápido · 8 frequências','De 250 a 8.000 Hz. Uns 6 minutos.')}</div><ul><li>Vá para um lugar bem silencioso.</li><li>Deixe o volume da mídia em 50% e não mexa mais.</li><li>Toque em <b>Ouvi</b> quando escutar os três bipes, mesmo muito fracos.</li></ul><div class="foot"><button class="main" id="hp">Fone · uma orelha por vez</button><button id="hs" ${m?'':'disabled'}>Esta caixa · as duas juntas</button>${m?weak.length?`<p class="warn">A medição da caixa não captou bem ${hz(weak)}. ${miss.length?'Com a caixa, o teste pula '+hz(miss)+'.':'Com a caixa, o resultado fica menos preciso nesses pontos.'} Meça de novo ou use fone.</p><button id="hcal">Medir a caixa de novo</button>`:'':'<p class="soft">Para usar a caixa, calibre a caixa antes.</p>'}</div>`);
+ all('input[name=kind]').forEach(e=>e.onchange=()=>{G.full=hearFull=e.value==='1'});
+ const start=ph=>{S.trial={pre:0,g:C.FINE.map(()=>0)};send();G.ac=new AudioContext();G.ph=ph;G.pl=ph?null:pl;G.res=[];G.blanks=G.alarms=G.drift=0;G.sides=ph?[1,-1]:[0];hearSide()};
+ if($('hcal'))$('hcal').onclick=recal;$('hp').onclick=()=>start(true);$('hs').onclick=()=>start(false);
 }
+let hearFull=true;
 function hearSide(){
  const side=G.sides[G.res.length];if(side===undefined)return hearEnd();
- const m=dev().measured;let list=[1000,2000,3000,4000,6000,8000,500,250];if(!G.ph)list=list.filter(h=>m.ok[C.FINE.reduce((b,f,i)=>Math.abs(f-h)<Math.abs(C.FINE[b]-h)?i:b,0)]);
+ let list=G.full?C.FULL:C.QUICK;if(!G.ph)list=list.filter(h=>G.pl.plays[C.EARS.indexOf(h)]);
  G.T=new C.Hear(list);const total=G.sides.length*list.length;
- show(G.res.length+1,`<h2 style="margin-top:28px">${side===1?'Orelha direita':side===-1?'Orelha esquerda':'As duas orelhas'}</h2><p style="font-size:17px">Toque quando ouvir os bipes.</p><div class="bar"><i id="mb"></i></div><p class="soft" id="hn"></p><div class="foot"><button class="main" id="yes" style="min-height:150px;font-size:30px">Ouvi</button><p class="soft" id="hw" style="min-height:42px"></p></div>`);
- let open=false,answered=false,early=0;const T=G.T;
- $('yes').onclick=()=>{if(open&&!answered){answered=true;$('hw').textContent='Certo.'}else if(!open){early++;$('hw').textContent=early>3?'Espere os bipes antes de tocar.':''}};
+ show(G.res.length+1,`<h2 style="margin-top:28px">${side===1?'Orelha direita':side===-1?'Orelha esquerda':'As duas orelhas'}</h2><p style="font-size:17px">Toque quando ouvir os bipes.</p><div class="bar"><i id="mb"></i></div><p class="soft" id="hn"></p><div class="foot"><button class="main" id="yes" style="min-height:150px;font-size:30px">Ouvi</button><p class="soft" id="hw" style="min-height:42px"></p><button id="hpause">Pausar</button></div>`);
+ let open=false,answered=false,early=0,paused=false;const T=G.T;G.blank=false;
+ $('yes').onclick=()=>{if(open&&!answered){answered=true;$('hw').textContent='Certo.'}else if(!open&&!paused){early++;$('hw').textContent=early>3?'Espere os bipes antes de tocar.':''}};
+ $('hpause').onclick=()=>{paused=!paused;$('hpause').textContent=paused?'Continuar':'Pausar';clearTimeout(G.wait);if(paused){open=false;if(G.osc)try{G.osc.stop()}catch(x){}$('hw').textContent='Pausado. A última pergunta será repetida.'}else{$('hw').textContent='';G.wait=setTimeout(turn,900)}};
  const turn=()=>{
-  if(!G||G.T!==T)return;if(T.done){G.res.push(T.out);return hearSide()}
+  if(!G||G.T!==T)return;
+  if(T.done){G.res.push(T.out);if(T.again!=null&&T.first!=null)G.drift=Math.max(G.drift,Math.abs(T.again-T.first));return G.res.length<G.sides.length?hearRest():hearSide()}
   if(I.key!==G.key){quit();return toast('A saída de áudio mudou. Refaça o teste.')}
   $('mb').style.width=100*(G.res.length*T.list.length+T.i)/total+'%';$('hn').textContent='Frequência '+(T.i+1)+' de '+T.list.length;answered=false;
-  const ac=G.ac,o=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner(),t0=ac.currentTime+.05,amp=10**(T.level/20);
-  o.frequency.value=T.hz;p.pan.value=side;g.gain.setValueAtTime(0,t0);
-  for(let i=0;i<3;i++){const a=t0+i*.4;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(amp,a+.03);g.gain.setValueAtTime(amp,a+.22);g.gain.linearRampToValueAtTime(0,a+.25)}
-  o.connect(g).connect(p).connect(ac.destination);o.start(t0);o.stop(t0+1.2);open=true;
-  G.wait=setTimeout(()=>{open=false;T.answer(answered);if($('hw'))$('hw').textContent='';G&&(G.wait=setTimeout(turn,500+Math.random()*1300))},2100);
+  // Às vezes não toca nada. Quem aperta mesmo assim está chutando.
+  G.blank=G.full&&!G.blank&&T.asked>3&&Math.random()<1/9;
+  if(!G.blank){const ac=G.ac,o=G.osc=ac.createOscillator(),g=ac.createGain(),p=ac.createStereoPanner(),t0=ac.currentTime+.05,amp=10**(T.level/20);
+   o.frequency.value=T.hz;p.pan.value=side;g.gain.setValueAtTime(0,t0);
+   for(let i=0;i<3;i++){const a=t0+i*.4;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(amp,a+.03);g.gain.setValueAtTime(amp,a+.22);g.gain.linearRampToValueAtTime(0,a+.25)}
+   o.connect(g).connect(p).connect(ac.destination);o.start(t0);o.stop(t0+1.2)}
+  open=true;
+  G.wait=setTimeout(()=>{open=false;if(!G)return;if(G.blank){G.blanks++;if(answered)G.alarms++}else T.answer(answered);if($('hw'))$('hw').textContent='';G.wait=setTimeout(turn,500+Math.random()*1300)},2100);
  };
  G.wait=setTimeout(turn,900);
 }
+function hearRest(){
+ show(G.res.length+1,`<div style="margin:auto 0"><h2>Metade pronta</h2><p style="font-size:17px">Descanse um pouco. Agora vem a orelha esquerda. Deixe o fone e o volume como estão.</p></div><div class="foot"><button class="main" id="hgo2">Continuar</button></div>`);$('hgo2').onclick=hearSide;
+}
+// Audiograma: círculo na direita e X na esquerda, como no papel do consultório.
+function audiogram(e,two){
+ const W=340,H=230,L=30,top=Math.max(60,...[...e.od,...e.oe].filter(v=>v!==null).map(v=>Math.ceil(v/20)*20)),X=f=>L+16+(W-L-40)*Math.log2(f/125)/6,Y=v=>26+(H-50)*(v+10)/(top+10),ln=(x,y,a,b,c,w)=>`<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${a.toFixed(1)} ${b.toFixed(1)}" stroke="${c}" stroke-width="${w}"/>`,tx=(x,y,s,c)=>`<text x="${x}" y="${y}" fill="${c}" font-size="12" text-anchor="middle" font-family="system-ui">${s}</text>`;
+ let g='';for(let v=0;v<=top;v+=20)g+=ln(L,Y(v),W-6,Y(v),'#2b3a4b',1)+tx(15,Y(v)+4,v,'#a9b8ca');
+ for(const f of C.EARS)g+=ln(X(f),26,X(f),H-24,'#2b3a4b',1)+([750,1500,3000,6000].includes(f)?'':tx(X(f),H-7,f<1000?f:f/1000+'k','#a9b8ca'));
+ g+=two?tx(W/2-55,15,'○ direita','#ff9391')+tx(W/2+60,15,'× esquerda','#8ebbff'):tx(W/2,15,'○ as duas orelhas juntas',MINT);
+ (two?[e.od,e.oe]:[e.od]).forEach((v,k)=>{const c=!two?MINT:k?'#8ebbff':'#ff9391',p=v.map((y,i)=>y===null?null:[X(C.EARS[i]),Y(y)]).filter(Boolean);
+  p.forEach((q,i)=>{if(i)g+=ln(...p[i-1],...q,c,1.6)});p.forEach(([x,y])=>g+=k?ln(x-5,y-5,x+5,y+5,c,2.4)+ln(x-5,y+5,x+5,y-5,c,2.4):`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.2" fill="#131c26" stroke="${c}" stroke-width="2.2"/>`)});
+ return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Audiograma com o resultado do teste" style="width:100%;background:#131c26;border-radius:14px;margin-top:4px">${g}</svg>`;
+}
 function hearEnd(){
- const m=G.ph?null:dev().measured,v=G.res.map(r=>C.estimate(r,m)),e={od:v[0],oe:v[1]||[...v[0]]},ok=C.hearing(e).pairs>=3;
- show(5,`<h2 style="margin-top:28px">${ok?'Teste concluído':'Poucas respostas'}</h2><p style="font-size:17px">${ok?'Vou realçar de leve as faixas em que você ouve menos. Se notou diferença grande entre as orelhas ou dificuldade para ouvir, procure um fonoaudiólogo ou otorrino.':'Não consegui estimar frequências suficientes. Aumente o volume para 60% e repita em silêncio.'}</p><canvas id="rp"></canvas><div class="foot">${ok?'<button class="main" id="next">Usar na música</button>':''}<button id="undo">${ok?'Descartar':'Fechar'}</button></div>`);
- if(ok){const p=base($('rp'),200,9000,4,-1,1);if(p)p.line(C.FINE,C.person(e,S.amount/100,0),MINT,2.4);$('next').onclick=()=>{setAll(s=>{s.exam=e;s.examOn=true;s.examSrc='test'});quit();toast(S.on?'Audiometria ligada.':'Agora toque em Ligar na tela inicial.')}}
+ const v=C.estimate(G.res,G.pl),two=G.sides.length>1,e={od:v[0],oe:v[1]||[...v[0]]},h=C.hearing(e),ok=h.pairs>=3,shaky=G.blanks>=2&&G.alarms*3>=G.blanks||G.drift>10;
+ show(5,`<h2 style="margin-top:20px">${ok?'Teste concluído':'Poucas respostas'}</h2>${ok?audiogram(e,two)+`<p class="soft" style="margin-top:8px">Quanto mais baixo o ponto, mais forte o som precisou ser. A escala parte do seu melhor ponto. Não são os dB do exame do consultório, que usa cabine e aparelho calibrado.</p>${shaky?'<p class="warn" style="margin-top:8px">As respostas variaram. Vale repetir em um lugar mais silencioso antes de usar.</p>':G.full?'<p class="ok" style="margin-top:8px">Respostas consistentes.</p>':''}<p class="${two&&h.gap>=20?'warn':'soft'}" style="margin-top:8px">${two&&h.gap>=20?'As duas orelhas deram resultados bem diferentes. Mostre isso a um fonoaudiólogo ou otorrino.':'Se você tem dificuldade para ouvir, procure um fonoaudiólogo ou otorrino.'}</p>`:'<p style="font-size:17px">Não consegui estimar frequências suficientes. Aumente o volume para 60% e repita em silêncio.</p>'}<div class="foot">${ok?'<button class="main" id="next">Usar na música</button>':''}${ok&&!G.full?'<button id="hmore">Fazer o completo · 11 frequências</button>':!ok||shaky?'<button id="hmore">Repetir o teste</button>':''}<button id="undo">${ok?'Descartar':'Fechar'}</button></div>`);
+ if(ok)$('next').onclick=()=>{setAll(s=>{s.exam=e;s.examOn=true;s.examSrc='test'});quit();toast(S.on?'Audiometria ligada.':'Agora toque em Ligar na tela inicial.')};
+ if($('hmore'))$('hmore').onclick=()=>{if(ok&&!G.full)hearFull=true;quit();openHear()};
  $('undo').onclick=quit;
 }
 
@@ -229,11 +251,12 @@ function apply(){
  edit(d=>{Object.assign(d,{...NEW(),measured:m,first:G.list[0],check:'ok',date:new Date().toLocaleDateString('pt-BR')});if(G.ref!==null&&G.ref!==undefined)d.volRef=G.ref;delete d.live});
  S.on=true;send();AE.power(true);ready();
 }
+const warnMissed=()=>{const r=C.missed(dev().measured);return r.length?`<p class="warn" id="missed" style="margin-top:14px">O microfone não captou bem ${C.listed(r)}, então essa parte ficou sem correção. Meça de novo em silêncio, com o celular mais perto da caixa.${r[0]==='os graves'?' Se a caixa for pequena, o grave pode ser o limite dela.':''}</p>`:''},recal=()=>{quit();setTimeout(()=>($('auto')||$('again')).click(),50)};
 function finish(m){
  const a=C.combine([dev().first]),b=C.combine([m]),e1=C.error(a,'natural'),e2=C.error(b,'natural'),better=e2<e1-.2,pl=S.mode==='players';
  AE.setVolume(G.old>0?G.old:.5);
- show(5,`<div style="margin:auto 0;text-align:center"><h2 style="font-size:30px">Tudo pronto!</h2><p style="font-size:18px">O microfone confirmou que a melhoria chega à caixa. ${better?'O som ficou mais equilibrado.':e1<2?'Sua caixa já era equilibrada, então a mudança é leve.':'Compare com o bypass e fique com o que preferir.'}</p><div class="stat" style="text-align:left"><div><span class="soft">Desvio antes</span><b>${br(e1.toFixed(1))} dB</b></div><div><span class="soft">Desvio depois</span><b class="${better?'ok':''}">${br(e2.toFixed(1))} dB</b></div></div><p class="soft" style="margin-top:14px">${pl?'Agora escolha suas músicas e compare com o bypass.':'Agora escolha suas músicas e compare com o bypass.'}</p></div><div class="foot"><button class="main" id="next">Escolher músicas</button><button id="later">Agora não</button></div>`);
- G.finished=true;$('next').onclick=()=>{quit();AE.playerOpen()};$('later').onclick=quit;
+ show(5,`<div style="margin:auto 0;text-align:center"><h2 style="font-size:30px">Tudo pronto!</h2><p style="font-size:18px">O microfone confirmou que a melhoria chega à caixa. ${better?'O som ficou mais equilibrado.':e1<2?'Sua caixa já era equilibrada, então a mudança é leve.':'Compare com o bypass e fique com o que preferir.'}</p><div class="stat" style="text-align:left"><div><span class="soft">Desvio antes</span><b>${br(e1.toFixed(1))} dB</b></div><div><span class="soft">Desvio depois</span><b class="${better?'ok':''}">${br(e2.toFixed(1))} dB</b></div></div><p class="soft" style="margin-top:14px">${pl?'Agora escolha suas músicas e compare com o bypass.':'Agora escolha suas músicas e compare com o bypass.'}</p>${warnMissed()}</div><div class="foot"><button class="main" id="next">Escolher músicas</button>${C.missed(dev().measured).length?'<button id="redo">Medir de novo</button>':''}<button id="later">Agora não</button></div>`);
+ G.finished=true;if($('redo'))$('redo').onclick=recal;$('next').onclick=()=>{quit();AE.playerOpen()};$('later').onclick=quit;
 }
 // ---------- Prova com a música da pessoa ----------
 $('try').onclick=openTry;$('local').onclick=()=>{S.mode='players';send();AE.playerOpen()};
