@@ -43,7 +43,7 @@ window.AE=(()=>{
 
  // ---- Caminho do som ----
  function open(){
-  if(!ac){ac=new (window.AudioContext||webkitAudioContext)({latencyHint:'playback'});inp=ac.createGain();ref=ac.createAnalyser();ref.fftSize=1024;out=ac.createGain();out.connect(ac.destination);inp.connect(ref);refresh(true)}
+  if(!ac){ac=new (window.AudioContext||webkitAudioContext)({latencyHint:canTab()?'interactive':'playback'});inp=ac.createGain();ref=ac.createAnalyser();ref.fftSize=1024;out=ac.createGain();out.connect(ac.destination);inp.connect(ref);refresh(true)}
   if(ac.state!=='running')ac.resume();return ac;
  }
  // Curva em fase mínima, dividida em três faixas para o redutor de chiado agir só nos agudos.
@@ -76,7 +76,7 @@ window.AE=(()=>{
  // Lê a música a cada 40 ms: alimenta a análise e o redutor de chiado.
  const buf=new Float32Array(1024);
  function tick(){
-  if(!ac||!el||el.paused)return;ref.getFloatTimeDomainData(buf);const r=levels(buf,ac.sampleRate);
+  if(!ac||!guia&&(!el||el.paused))return;ref.getFloatTimeDomainData(buf);const r=levels(buf,ac.sampleRate);
   if(watch){queue.push([r,C.HZ.map(()=>-120)]);if(queue.length>300)queue.shift()}
   if(chain)[[22,26],[26,29]].forEach(([a,b],k)=>{let g=1;if(gate[k]!==null&&gate[k]!==undefined&&!document.hidden){let s=0;for(let i=a;i<=b;i++)s+=10**(r[i]/10);g=10**(Math.max(-24,Math.min(0,2*(10*Math.log10(s+1e-12)-gate[k])))/20)}
    const p=chain.amp[k+1].gain;p.setTargetAtTime(g,ac.currentTime,g<p.value?.07:.008)})}
@@ -120,10 +120,15 @@ window.AE=(()=>{
  // Som de outra guia, no Chrome e no Edge do computador. A guia fica muda e toca aqui, já corrigida.
  let guia=null;const canTab=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&navigator.mediaDevices.getSupportedConstraints().suppressLocalAudioPlayback&&!/Android|iPhone|iPad/i.test(navigator.userAgent));
  function tabOff(){if(!guia)return;const g=guia;guia=null;g.n.disconnect();g.s.getTracks().forEach(t=>t.stop());tabShow()}
- function tabShow(){const b=document.getElementById('tab');if(!b)return;b.style.display=canTab()?'':'none';b.textContent=guia?'Parar de corrigir a guia':'Corrigir o som de outra guia';document.getElementById('tabt').textContent=guia?'Tocando a guia por aqui, com a correção. Use o volume do computador.':''}
+ function tabShow(){const b=document.getElementById('tab');if(!b)return;b.style.display=canTab()?'':'none';b.textContent=guia?'Parar de corrigir a guia':'Corrigir o som de outra guia';anyShow();document.getElementById('tabt').textContent=guia?!S.on||!((S.devices||{})[key()]||{}).measured?'Recebendo a guia. Calibre a caixa e toque em Ligar para ouvir a correção.':'Corrigindo o som da outra guia. Deixe esta página aberta.':''}
+ // O que cada aparelho deixa fazer com o som dos outros sites e apps.
+ function anyShow(){const u=navigator.userAgent,g=i=>document.getElementById(i),ios=/iPhone|iPad/.test(u)||/Macintosh/.test(u)&&navigator.maxTouchPoints>1,and=/Android/.test(u),ok=canTab();if(!g('anyt'))return;
+  g('anyl').style.display=ok&&!guia?'':'none';g('anya').style.display=ok||ios?'none':'';
+  g('anyh').textContent=ios?'YouTube e Spotify no iPhone':and?'YouTube, Spotify e outros apps':'YouTube, Spotify e outros sites';
+  g('anyt').textContent=ios?'O iPhone e o iPad não deixam nenhum site ou app mexer no som dos outros. Aqui, a correção vale para as músicas que você abrir abaixo.':and?'No Android, o navegador não alcança o som dos outros apps. O aplicativo AutoEQ alcança, e corrige YouTube, Spotify e o resto.':ok?'O som da guia passa por aqui e sai corrigido, com vídeo e tudo. Para corrigir o computador inteiro, use o aplicativo.':'Este navegador não deixa. Abra esta página no Chrome ou no Edge, ou use o aplicativo, que corrige o computador inteiro.'}
  async function tab(){if(guia)return tabOff();open();let s;try{s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:2},selfBrowserSurface:'exclude',systemAudio:'exclude',surfaceSwitching:'exclude'})}catch(e){return}
   const a=s.getAudioTracks()[0],stop=m=>{s.getTracks().forEach(t=>t.stop());say(m)};if(!a)return stop('Escolha uma guia e marque compartilhar o áudio.');if(!a.getSettings().suppressLocalAudioPlayback)return stop('Escolha uma guia do navegador, não a tela inteira. Senão o som sai em dobro.');
-  s.getVideoTracks().forEach(t=>t.enabled=false);if(el)el.pause();release();const n=ac.createMediaStreamSource(s);n.connect(inp);guia={s,n};a.onended=()=>{if(guia&&guia.s===s)tabOff()};tabShow()}
+  s.getVideoTracks().forEach(t=>t.enabled=false);if(el)el.pause();release();const n=ac.createMediaStreamSource(s);n.connect(inp);guia={s,n};a.onended=()=>{if(guia&&guia.s===s)tabOff()};const d=(S.devices||{})[key()];if(d&&d.measured&&!S.on)document.getElementById('power').click();tabShow()}
  async function wake(){try{if(el&&!el.paused){if(!keep)keep=await navigator.wakeLock.request('screen')}else if(keep){const k=keep;keep=null;k.release()}}catch(e){}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){keep=null;wake();if(ac&&ac.state!=='running')ac.resume()}});
  const say=m=>typeof toast==='function'&&toast(m);
@@ -135,7 +140,7 @@ window.AE=(()=>{
  return {
   load:()=>ls.get(KEY)||'{}',info:()=>JSON.stringify(info()),save:j=>{const k=key();S=read(j);ls.set(KEY,j);refresh();if(k!==key())native('info',info())},
   lic:()=>JSON.stringify(LIC.state()),licCode:c=>LIC.sync(c),licPage:()=>window.open('../assinar/#'+LIC.id(),'_blank'),
-  power:v=>{if(!LIC.ok()){v=false;if(el)el.pause()}on=v;S.on=v;if(v)open();refresh();native('info',info())},bypass:v=>{bypass=v;refresh(true);native('info',info())},
+  power:v=>{if(!LIC.ok()){v=false;if(el)el.pause();tabOff()}on=v;S.on=v;if(v)open();refresh();native('info',info());setTimeout(tabShow,0)},bypass:v=>{bypass=v;refresh(true);native('info',info())},
   measure,cancel:()=>{job=null;release()},monitor:v=>{watch=v?1:0;queue=[];native('monitor',{on:v})},
   frames:()=>{if(!watch)return '{"off":true}';const f=queue;queue=[];return JSON.stringify({ready:true,error:'',f})},
   getVolume:()=>vol,setVolume:v=>{vol=v},micOk:()=>true,wasLive:()=>false,hasLive:()=>false,openLive(){},
