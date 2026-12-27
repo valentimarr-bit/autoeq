@@ -46,7 +46,7 @@ function draw(){
  $('bypass').style.display=on&&cal?'':'none';$('bypass').textContent=bypass?'Voltar ao som melhorado':'Ouvir sem melhoria (bypass)';$('bypass').setAttribute('aria-pressed',bypass);$('bypass').className=bypass?'main':'';
  $('old').style.display=on&&cal?'':'none';$('old').setAttribute('aria-pressed',oldOn());$('old').textContent=oldWait?'Analisando a gravação…':oldOn()?'Modernantigo ligado':'Modernantigo · gravações antigas';
  $('try').style.display='none';$('local').style.display='none';
- $('intbox').style.display=dev().measured||dev().curve?'':'none';fill('inten',dev().strength??80,(dev().strength??80)+'%');window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3,C.missed(dev().measured));
+ window.drawKnobs&&drawKnobs();$('intbox').style.display=dev().measured||dev().curve?'':'none';fill('inten',dev().strength??80,(dev().strength??80)+'%');window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3,C.missed(dev().measured));
  const l=S.wired[I.base]||[];$('wired').style.display=I.kind==='wired'&&l.length?'':'none';
  if(I.kind==='wired'&&!$('wnew')){$('wname').innerHTML='<option value="">Caixa deste aparelho</option>'+l.map(n=>`<option>${esc(n)}</option>`).join('');$('wname').value=S.alias[I.base]?S.alias[I.base].name:''}
  if($('exam').classList.contains('on'))drawMore();

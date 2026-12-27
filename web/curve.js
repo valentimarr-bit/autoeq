@@ -110,6 +110,10 @@ const Curve=(()=>{
   return FINE.map(h=>interp(nodes(fx.Bands.length),fx.Bands,h)+fs.reduce((s,x)=>s+Math.max(-60,gain(x,h)),0));
  }
  // Gosto pessoal (ajuste pelo ouvido) e graves dinâmicos, que não passam do alcance da caixa.
+ // Cinco knobs depois da correção. Mesmas formas do Windows (PostEq.cs).
+ const KNOBS=['Low','Low-mid','Mid','High-mid','High'];
+ const knob=(i,f)=>i===0?1/(1+(f/140)**3):i===4?1/(1+(7000/f)**3):Math.exp(-((Math.log2(f/[0,300,1000,3500][i])/.8)**2));
+ const post=(k,f)=>k?k.reduce((s,g,i)=>s+(g?lim(g,-6,6)*knob(i,f):0),0):0;
  const taste=(t,h)=>t?(t.b||0)/(1+(h/150)**3)+(t.t||0)*ease(Math.log2(h/2000)/2.2):0;
  const low=(b,h,e)=>b?b/(1+(h/130)**4)*ease(1+Math.log2(h/(e||50))/.4):0;
  const fromEdge=d=>d.measured?FINE[edge(d.measured)]:50;
@@ -161,7 +165,7 @@ const Curve=(()=>{
  }
  function total(d,S={}){
   const r=room(d,S),live=S.live&&d.live&&d.measured?d.live:null,p=person(S.examOn?S.exam:null,(S.amount??50)/100,d.bright),ten=d.bands||TEN.map(()=>0),old=oldCurve(S.testing?null:S.old),dyn=S.testing?0:d.dyn||0,eg=dyn?fromEdge(d):50,lows=FINE.map(f=>low(dyn,f,eg));
-  const base=FINE.map((f,i)=>r[i]+(live?live[i]:0)+p[i]+taste(d.taste,f)+interp(TEN,ten,f)+old[i]);
+  const base=FINE.map((f,i)=>r[i]+(live?live[i]:0)+p[i]+taste(d.taste,f)+(S.testing?0:post(d.post5,f))+interp(TEN,ten,f)+old[i]);
   const make=c=>{const e=effect(d.fx,c);return base.map((x,i)=>r2(lim(x+lows[i]+e[i],-40,18)))},gl=make('L'),gr=make('R');
   // O compressor segura metade do reforço dinâmico nos picos. A folga de 0,6 dB cobre a mudança da onda.
   const some=[...gl,...gr].some(x=>Math.abs(x)>.05),rest=Math.max(0,...gl.map((x,i)=>x-lows[i]),...gr.map((x,i)=>x-lows[i]));
@@ -360,6 +364,6 @@ const Curve=(()=>{
    return '';
   }
  }
- return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,QUICK,FULL,playable,missed,listed,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,pull,calm,COUNTS,nodes,rebands,apo,median,lim,Live,listenOld,oldCurve};
+ return {HZ,FINE,TEN,EARS,BONE,TARGETS,TYPES,combine,minus,correct,edge,room,total,outputs,felt,loudness,fromEdge,Hear,estimate,KNOBS,post,QUICK,FULL,playable,missed,listed,error,verify,parse,table,profile,at,interp,target,weight,person,hearing,cell,examCsv,parseExam,newFx,checkFx,effect,pull,calm,COUNTS,nodes,rebands,apo,median,lim,Live,listenOld,oldCurve};
 })();
 if(typeof module!=='undefined')module.exports=Curve;
