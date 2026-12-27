@@ -46,7 +46,7 @@ function draw(){
  $('bypass').style.display=on&&cal?'':'none';$('bypass').textContent=bypass?'Voltar ao som melhorado':'Ouvir sem melhoria (bypass)';$('bypass').setAttribute('aria-pressed',bypass);$('bypass').className=bypass?'main':'';
  $('old').style.display=on&&cal?'':'none';$('old').setAttribute('aria-pressed',oldOn());$('old').textContent=oldWait?'Analisando a gravação…':oldOn()?'Modernantigo ligado':'Modernantigo · gravações antigas';
  $('try').style.display='none';$('local').style.display='none';
- window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3,C.missed(dev().measured));
+ $('intbox').style.display=dev().measured||dev().curve?'':'none';fill('inten',dev().strength??80,(dev().strength??80)+'%');window.helloCards&&helloCards(cal,!!S.examOn&&C.hearing(S.exam).pairs>=3,C.missed(dev().measured));
  const l=S.wired[I.base]||[];$('wired').style.display=I.kind==='wired'&&l.length?'':'none';
  if(I.kind==='wired'&&!$('wnew')){$('wname').innerHTML='<option value="">Caixa deste aparelho</option>'+l.map(n=>`<option>${esc(n)}</option>`).join('');$('wname').value=S.alias[I.base]?S.alias[I.base].name:''}
  if($('exam').classList.contains('on'))drawMore();
@@ -62,6 +62,7 @@ $('power').onclick=()=>{
 };
 $('bypass').onclick=()=>{bypass=!bypass;AE.bypass(bypass);draw()};
 $('again').onclick=()=>openGuide();
+$('inten').oninput=e=>edit(d=>d.strength=+e.target.value);
 $('openexam').onclick=()=>{$('exam').classList.add('on');drawMore()};$('closeexam').onclick=()=>{$('exam').classList.remove('on');draw()};
 $('openpriv').onclick=()=>$('priv').classList.add('on');$('closepriv').onclick=()=>$('priv').classList.remove('on');
 window.onBack=()=>{if(window.helloBack&&helloBack())return true;if(G){quit();return true}if($('priv').classList.contains('on')){$('closepriv').onclick();return true}if($('exam').classList.contains('on')){$('closeexam').onclick();return true}return false};
